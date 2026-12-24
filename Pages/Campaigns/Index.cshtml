@@ -1,0 +1,186 @@
+@page
+@model ServiceMitra.Pages.Campaigns.IndexModel
+@{
+    ViewData["Title"] = "Campaign Scheduler";
+}
+
+<h2>Campaign Scheduler</h2>
+<p class="text-muted">Send custom WhatsApp/SMS/Email messages now or on daily/weekly schedule to selected customers.</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header">Create Scheduled Campaign</div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="Input.Title" class="form-label"></label>
+                    <input asp-for="Input.Title" class="form-control" placeholder="Festival Offer / Service Reminder" />
+                    <span asp-validation-for="Input.Title" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Channel" class="form-label"></label>
+                    <select asp-for="Input.Channel" class="form-select">
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="sms">SMS</option>
+                        <option value="email">Email</option>
+                    </select>
+                    <span asp-validation-for="Input.Channel" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Frequency" class="form-label"></label>
+                    <select asp-for="Input.Frequency" class="form-select">
+                        <option value="once">Once</option>
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                    <span asp-validation-for="Input.Frequency" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.StartAtLocal" class="form-label"></label>
+                    <input asp-for="Input.StartAtLocal" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="Input.StartAtLocal" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.EndAtLocal" class="form-label"></label>
+                    <input asp-for="Input.EndAtLocal" type="datetime-local" class="form-control" />
+                    <span asp-validation-for="Input.EndAtLocal" class="text-danger"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Input.Subject" class="form-label"></label>
+                    <input asp-for="Input.Subject" class="form-control" placeholder="Only used for email" />
+                    <span asp-validation-for="Input.Subject" class="text-danger"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Input.Message" class="form-label"></label>
+                    <textarea asp-for="Input.Message" class="form-control" rows="4" placeholder="Type custom message"></textarea>
+                    <span asp-validation-for="Input.Message" class="text-danger"></span>
+                </div>
+            </div>
+
+            <hr />
+
+            <h6>Select Customers</h6>
+            <span asp-validation-for="Input.SelectedCustomerIds" class="text-danger d-block mb-2"></span>
+            <div class="row g-2" style="max-height: 260px; overflow-y: auto;">
+                @foreach (var customer in Model.Customers)
+                {
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="Input.SelectedCustomerIds" value="@customer.Id" id="cust_@customer.Id" />
+                            <label class="form-check-label" for="cust_@customer.Id">
+                                @customer.FullName
+                                @if (!string.IsNullOrWhiteSpace(customer.PhoneNumber))
+                                {
+                                    <small class="text-muted">(@customer.PhoneNumber)</small>
+                                }
+                            </label>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Save Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h4>Scheduled Messages</h4>
+<div class="table-responsive">
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Customer</th>
+                <th>Title</th>
+                <th>Channel</th>
+                <th>Frequency</th>
+                <th>Next Run (UTC)</th>
+                <th>Status</th>
+                <th>Last Error</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Schedules)
+        {
+            <tr>
+                <td>@item.Id</td>
+                <td>@item.CustomerName</td>
+                <td>@item.Title</td>
+                <td>@item.Channel</td>
+                <td>@item.Frequency</td>
+                <td>@item.NextRunUtc.ToString("dd MMM yyyy HH:mm")</td>
+                <td>
+                    @if (item.IsActive)
+                    {
+                        <span class="badge text-bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-secondary">Stopped</span>
+                    }
+                </td>
+                <td>@item.LastError</td>
+                <td>
+                    <div class="d-flex gap-2">
+                        @if (item.IsActive)
+                        {
+                            <form method="post" asp-page-handler="Pause" asp-route-page="@Model.PageNumber">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-warning">Pause</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form method="post" asp-page-handler="Resume" asp-route-page="@Model.PageNumber">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-success">Resume</button>
+                            </form>
+                        }
+
+                        <form method="post" asp-page-handler="Delete" asp-route-page="@Model.PageNumber" onsubmit="return confirm('Delete this schedule?');">
+                            <input type="hidden" name="id" value="@item.Id" />
+                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                    </div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Campaign schedules pagination" class="mt-3">
+        <ul class="pagination">
+            <li class="page-item @(Model.PageNumber == 1 ? "disabled" : null)">
+                <a class="page-link" asp-page="/Campaigns/Index" asp-route-page="@(Model.PageNumber - 1)">Previous</a>
+            </li>
+
+            @for (var i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.PageNumber ? "active" : null)">
+                    <a class="page-link" asp-page="/Campaigns/Index" asp-route-page="@i">@i</a>
+                </li>
+            }
+
+            <li class="page-item @(Model.PageNumber == Model.TotalPages ? "disabled" : null)">
+                <a class="page-link" asp-page="/Campaigns/Index" asp-route-page="@(Model.PageNumber + 1)">Next</a>
+            </li>
+        </ul>
+    </nav>
+}
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

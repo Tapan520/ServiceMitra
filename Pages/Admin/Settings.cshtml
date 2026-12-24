@@ -1,0 +1,138 @@
+@page
+@model ServiceMitra.Pages.Admin.SettingsModel
+@{
+    ViewData["Title"] = "Integration Settings";
+}
+
+<h2>Integration Settings</h2>
+<p class="text-muted">Configure Web API credentials and messaging providers from admin panel.</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+
+<form method="post" asp-page-handler="Save">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="card mb-3">
+        <div class="card-header">Web API</div>
+        <div class="card-body row g-3">
+            <div class="col-md-6">
+                <label asp-for="Input.ExternalApiBaseUrl" class="form-label"></label>
+                <input asp-for="Input.ExternalApiBaseUrl" class="form-control" />
+                <span asp-validation-for="Input.ExternalApiBaseUrl" class="text-danger"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Input.ExternalApiToken" class="form-label"></label>
+                <input asp-for="Input.ExternalApiToken" class="form-control" />
+                <span asp-validation-for="Input.ExternalApiToken" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">WhatsApp Cloud API</div>
+        <div class="card-body row g-3">
+            <div class="col-12 form-check">
+                <input asp-for="Input.WhatsAppUseConsoleStub" class="form-check-input" />
+                <label asp-for="Input.WhatsAppUseConsoleStub" class="form-check-label"></label>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.WhatsAppBaseUrl" class="form-label"></label>
+                <input asp-for="Input.WhatsAppBaseUrl" class="form-control" />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="Input.WhatsAppApiVersion" class="form-label"></label>
+                <input asp-for="Input.WhatsAppApiVersion" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.WhatsAppPhoneNumberId" class="form-label"></label>
+                <input asp-for="Input.WhatsAppPhoneNumberId" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.WhatsAppWebhookVerifyToken" class="form-label"></label>
+                <input asp-for="Input.WhatsAppWebhookVerifyToken" class="form-control" />
+            </div>
+            <div class="col-12">
+                <label asp-for="Input.WhatsAppAccessToken" class="form-label"></label>
+                <input asp-for="Input.WhatsAppAccessToken" class="form-control" />
+            </div>
+            <div class="col-12">
+                <label asp-for="Input.WhatsAppAppSecret" class="form-label"></label>
+                <input asp-for="Input.WhatsAppAppSecret" class="form-control" />
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Email (SMTP)</div>
+        <div class="card-body row g-3">
+            <div class="col-md-4">
+                <label asp-for="Input.EmailFromName" class="form-label"></label>
+                <input asp-for="Input.EmailFromName" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.EmailFromEmail" class="form-label"></label>
+                <input asp-for="Input.EmailFromEmail" class="form-control" />
+                <span asp-validation-for="Input.EmailFromEmail" class="text-danger"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.EmailSmtpHost" class="form-label"></label>
+                <input asp-for="Input.EmailSmtpHost" class="form-control" />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="Input.EmailSmtpPort" class="form-label"></label>
+                <input asp-for="Input.EmailSmtpPort" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.EmailSmtpUser" class="form-label"></label>
+                <input asp-for="Input.EmailSmtpUser" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Input.EmailSmtpPassword" class="form-label"></label>
+                <input asp-for="Input.EmailSmtpPassword" class="form-control" />
+            </div>
+            <div class="col-md-4 form-check mt-4 ms-2">
+                <input asp-for="Input.EmailUseSsl" class="form-check-input" />
+                <label asp-for="Input.EmailUseSsl" class="form-check-label"></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">SMS</div>
+        <div class="card-body row g-3">
+            <div class="col-md-4 form-check ms-2">
+                <input asp-for="Input.SmsUseConsoleStub" class="form-check-input" />
+                <label asp-for="Input.SmsUseConsoleStub" class="form-check-label"></label>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmsProviderName" class="form-label"></label>
+                <input asp-for="Input.SmsProviderName" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmsBaseUrl" class="form-label"></label>
+                <input asp-for="Input.SmsBaseUrl" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmsAccountSid" class="form-label"></label>
+                <input asp-for="Input.SmsAccountSid" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmsAuthToken" class="form-label"></label>
+                <input asp-for="Input.SmsAuthToken" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Input.SmsFromNumber" class="form-label"></label>
+                <input asp-for="Input.SmsFromNumber" class="form-control" />
+            </div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary" type="submit">Save Settings</button>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

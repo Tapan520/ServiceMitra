@@ -1,0 +1,138 @@
+@page
+@model ServiceMitra.Pages.Admin.WebhookLogsModel
+@{
+    ViewData["Title"] = "Webhook Delivery/Read Logs";
+}
+
+<h2>Webhook Delivery/Read Logs</h2>
+<p class="text-muted">Track WhatsApp webhook delivery/read events mapped to outbound messages.</p>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Search</label>
+                <input asp-for="Search" class="form-control" placeholder="customer, destination, provider id, error" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Channel</label>
+                <select asp-for="Channel" class="form-select">
+                    <option value="all">All</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                    <option value="sms">SMS</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select asp-for="Status" class="form-select">
+                    <option value="all">All</option>
+                    <option value="sent">Sent</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="read">Read</option>
+                    <option value="failed">Failed</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="FromDate" class="form-label">From</label>
+                <input asp-for="FromDate" type="date" class="form-control" />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="ToDate" class="form-label">To</label>
+                <input asp-for="ToDate" type="date" class="form-control" />
+            </div>
+            <div class="col-md-1">
+                <label asp-for="PageSize" class="form-label">Size</label>
+                <select asp-for="PageSize" class="form-select">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                <button type="submit" asp-page-handler="ExportCsv" class="btn btn-outline-success btn-sm">Export CSV</button>
+                <a asp-page="/Admin/WebhookLogs" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <small class="text-muted">Showing @Model.Logs.Count of @Model.TotalCount logs</small>
+    <small class="text-muted">Page @Model.PageNo of @Model.TotalPages</small>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-sm align-middle">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Updated (UTC)</th>
+                <th>Customer</th>
+                <th>Channel</th>
+                <th>Destination</th>
+                <th>Status</th>
+                <th>Provider Status</th>
+                <th>Delivered</th>
+                <th>Read</th>
+                <th>Provider Message ID</th>
+                <th>Error</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Logs.Count == 0)
+        {
+            <tr>
+                <td colspan="11" class="text-center text-muted">No webhook logs found.</td>
+            </tr>
+        }
+        else
+        {
+            @foreach (var log in Model.Logs)
+            {
+                <tr>
+                    <td>@log.Id</td>
+                    <td>@log.UpdatedUtc.ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@log.CustomerName</td>
+                    <td>@log.Channel</td>
+                    <td>@log.Destination</td>
+                    <td>@log.Status</td>
+                    <td>@log.ProviderStatus</td>
+                    <td>@log.DeliveredUtc?.ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@log.ReadUtc?.ToString("dd MMM yyyy HH:mm")</td>
+                    <td><small>@log.ProviderMessageId</small></td>
+                    <td>@log.Error</td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
+
+<nav>
+    <ul class="pagination pagination-sm">
+        <li class="page-item @(Model.HasPreviousPage ? string.Empty : "disabled")">
+            <a class="page-link"
+               asp-route-Search="@Model.Search"
+               asp-route-Channel="@Model.Channel"
+               asp-route-Status="@Model.Status"
+               asp-route-FromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+               asp-route-ToDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+               asp-route-PageSize="@Model.PageSize"
+               asp-route-PageNo="@(Model.PageNo - 1)">Previous</a>
+        </li>
+        <li class="page-item disabled"><span class="page-link">@Model.PageNo / @Model.TotalPages</span></li>
+        <li class="page-item @(Model.HasNextPage ? string.Empty : "disabled")">
+            <a class="page-link"
+               asp-route-Search="@Model.Search"
+               asp-route-Channel="@Model.Channel"
+               asp-route-Status="@Model.Status"
+               asp-route-FromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+               asp-route-ToDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+               asp-route-PageSize="@Model.PageSize"
+               asp-route-PageNo="@(Model.PageNo + 1)">Next</a>
+        </li>
+    </ul>
+</nav>

@@ -1,0 +1,35 @@
+
+<<<<<<<  ServiceMitra   >>>>>>>>>>>
+
+PS <<< Power Shell >>>>>
+
+CD C:\CursorProjects\ServiceMitra
+	> dotnet run --project ServiceMitra.csproj --no-build
+
+http://localhost:5090
+
+
+
+How to access
+	1.	Ensure MySQL connection in appsettings.json is valid.
+	2.	Run app.
+	3.	Open: https://localhost:<port>/Account/Login
+	4.	Login with seeded credentials from appsettings.json:
+		•	Email: SuperAdminSeed:Email
+		•	Password: SuperAdminSeed:Password
+Default values currently:
+	•	Email: superadmin@servicereminder.local
+	•	Password: ChangeMe@123
+	
+Super Admin	superadmin@servicereminder.local / ChangeMe@123
+Admin		admin@servicereminder.local / ChangeMe@123
+Shop Owner	shop@servicereminder.local / ChangeMe@123
+		Sales@servicereminder.local / ChangeMe@123
+	
+	
+	
+After first login, change the seeded password in DB or rotate seed values.
+If required, next step can be adding:
+	•	admin UI to create Admin/Customer users,
+	•	password change page,
+	•	role assignment page.

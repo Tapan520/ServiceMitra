@@ -1,0 +1,65 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Service Reminder Dashboard";
+}
+
+<div class="py-4">
+    <h1 class="display-6 page-title">Service Reminder - Phase 3</h1>
+    <p class="lead page-subtitle">Manage customers, invoices, greetings, and end-to-end service orders with Stage 1 to 7 workflow.</p>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="sr-stat-card">
+                <div class="sr-stat-label">Customers</div>
+                <div class="sr-stat-value">@Model.Summary.TotalCustomers</div>
+                <span class="badge text-bg-primary">Active Base</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="sr-stat-card">
+                <div class="sr-stat-label">Invoices</div>
+                <div class="sr-stat-value">@Model.Summary.TotalInvoices</div>
+                <span class="badge text-bg-info">Billed</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="sr-stat-card">
+                <div class="sr-stat-label">Pending</div>
+                <div class="sr-stat-value">@Model.Summary.PendingReminders</div>
+                <span class="badge text-bg-warning">Reminders</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="sr-stat-card">
+                <div class="sr-stat-label">Failed</div>
+                <div class="sr-stat-value">@Model.Summary.FailedReminders</div>
+                <span class="badge text-bg-danger">Need Attention</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sr-card card mb-4">
+        <div class="card-header">Reminder Status Chart</div>
+        <div class="card-body">
+            <div class="sr-chart-row">
+                <div class="sr-chart-label">Pending <span class="badge rounded-pill text-bg-warning">@Model.PendingPercent%</span></div>
+                <div class="progress sr-progress"><div class="progress-bar bg-warning" role="progressbar" style="width: @Model.PendingPercent%"></div></div>
+            </div>
+            <div class="sr-chart-row">
+                <div class="sr-chart-label">Sent <span class="badge rounded-pill text-bg-success">@Model.SentPercent%</span></div>
+                <div class="progress sr-progress"><div class="progress-bar bg-success" role="progressbar" style="width: @Model.SentPercent%"></div></div>
+            </div>
+            <div class="sr-chart-row mb-0">
+                <div class="sr-chart-label">Failed <span class="badge rounded-pill text-bg-danger">@Model.FailedPercent%</span></div>
+                <div class="progress sr-progress"><div class="progress-bar bg-danger" role="progressbar" style="width: @Model.FailedPercent%"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="actions-stack">
+        <a asp-page="/Customers/Index" class="btn btn-primary">Customers</a>
+        <a asp-page="/Invoices/Index" class="btn btn-outline-primary">Invoices & Reminders</a>
+        <a asp-page="/Orders/Index" class="btn btn-outline-primary">Orders 1-7</a>
+    </div>
+</div>

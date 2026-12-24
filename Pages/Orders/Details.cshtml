@@ -1,0 +1,74 @@
+@page "{id:long}"
+@model ServiceMitra.Pages.Orders.DetailsModel
+@{
+    ViewData["Title"] = "Order Detail";
+}
+
+@if (Model.Order is null)
+{
+    <div class="alert alert-warning">Order not found.</div>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Order @Model.Order.OrderNumber</h2>
+        <div class="d-flex gap-2 no-print">
+            <a asp-page="/Orders/Details" asp-route-id="@Model.Order.Id" asp-page-handler="ExportPdf" class="btn btn-outline-primary">Export PDF</a>
+            <button type="button" class="btn btn-outline-dark" onclick="window.print()">Print</button>
+            <a asp-page="/Orders/Index" class="btn btn-outline-secondary">Back to Orders</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Order Summary</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4"><strong>Customer:</strong> @Model.Order.CustomerName</div>
+                <div class="col-md-4"><strong>Service:</strong> @Model.Order.ServiceTitle</div>
+                <div class="col-md-4"><strong>Current Stage:</strong> <span class="badge @Model.GetStageBadgeClass(Model.Order.CurrentStageNo)">@Model.Order.CurrentStageNo - @Model.Order.CurrentStageName</span></div>
+                <div class="col-md-4"><strong>Asset:</strong> @Model.Order.AssetType @Model.Order.AssetIdentifier</div>
+                <div class="col-md-4"><strong>Scheduled Date:</strong> @Model.Order.ScheduledDate?.ToString("dd MMM yyyy")</div>
+                <div class="col-md-4"><strong>Created:</strong> @Model.Order.CreatedUtc.ToString("dd MMM yyyy HH:mm")</div>
+                <div class="col-12"><strong>Notes:</strong> @Model.Order.Notes</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Stage History Timeline</div>
+        <div class="card-body">
+            @if (Model.Order.StageHistory.Count == 0)
+            {
+                <div class="text-muted">No stage history available.</div>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var entry in Model.Order.StageHistory.OrderByDescending(x => x.ChangedUtc).ThenByDescending(x => x.Id))
+                    {
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <span class="badge @Model.GetStageBadgeClass(entry.StageNo)">Stage @entry.StageNo</span>
+                                    <strong class="ms-2">@entry.StageName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Remarks))
+                                    {
+                                        <div class="text-muted mt-1">@entry.Remarks</div>
+                                    }
+                                </div>
+                                <small class="text-muted">@entry.ChangedUtc.ToString("dd MMM yyyy HH:mm")</small>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        window.addEventListener('beforeprint', () => document.body.classList.add('printing-order-timeline'));
+        window.addEventListener('afterprint', () => document.body.classList.remove('printing-order-timeline'));
+    </script>
+}

@@ -1,0 +1,16 @@
+using ServiceMitra.Models;
+using ServiceMitra.Models.Admin;
+
+namespace ServiceMitra.Repositories;
+
+public interface IReminderRepository
+{
+    Task<IReadOnlyList<ReminderDueItem>> GetDueAsync(DateTime utcNow, int batchSize, CancellationToken cancellationToken = default);
+    Task MarkSentAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string? providerMessageId, CancellationToken cancellationToken = default);
+    Task MarkFailedAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string error, CancellationToken cancellationToken = default);
+    Task<bool> UpdateOutboundStatusByProviderMessageIdAsync(string providerMessageId, string status, string? error, DateTime? webhookUtc, CancellationToken cancellationToken = default);
+    Task<int> SaveInboundWhatsAppMessagesAsync(IReadOnlyList<InboundWhatsAppMessage> messages, string rawPayload, CancellationToken cancellationToken = default);
+    Task<int> CountWebhookDeliveryLogsAsync(WebhookDeliveryLogQuery query, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<WebhookDeliveryLogItem>> GetWebhookDeliveryLogsAsync(WebhookDeliveryLogQuery query, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<WebhookDeliveryLogItem>> GetWebhookDeliveryLogsForExportAsync(WebhookDeliveryLogQuery query, CancellationToken cancellationToken = default);
+}

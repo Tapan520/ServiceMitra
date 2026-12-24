@@ -1,0 +1,144 @@
+@page
+@model ServiceMitra.Pages.Orders.IndexModel
+@{
+    ViewData["Title"] = "Orders 1-7";
+}
+
+<h2>Orders (Stage 1 to 7)</h2>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header">Filter Orders</div>
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label asp-for="FilterCustomerId" class="form-label"></label>
+                <select asp-for="FilterCustomerId" asp-items="Model.CustomerOptions" class="form-select"></select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="FilterStageNo" class="form-label"></label>
+                <select asp-for="FilterStageNo" asp-items="Model.StageOptions" class="form-select"></select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="FilterFromDate" class="form-label"></label>
+                <input asp-for="FilterFromDate" type="date" class="form-control" />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="FilterToDate" class="form-label"></label>
+                <input asp-for="FilterToDate" type="date" class="form-control" />
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary">Apply</button>
+                <a asp-page="/Orders/Index" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Create Order</div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.CustomerId" class="form-label"></label>
+                    <select asp-for="CreateInput.CustomerId" asp-items="Model.CustomerOptions" class="form-select"></select>
+                    <span asp-validation-for="CreateInput.CustomerId" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.OrderNumber" class="form-label"></label>
+                    <input asp-for="CreateInput.OrderNumber" class="form-control" placeholder="Auto if empty" />
+                    <span asp-validation-for="CreateInput.OrderNumber" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.ServiceTitle" class="form-label"></label>
+                    <input asp-for="CreateInput.ServiceTitle" class="form-control" placeholder="AC Service, Car Wash..." />
+                    <span asp-validation-for="CreateInput.ServiceTitle" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.AssetType" class="form-label"></label>
+                    <input asp-for="CreateInput.AssetType" class="form-control" placeholder="Car, Bike, RO, AC..." />
+                    <span asp-validation-for="CreateInput.AssetType" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.AssetIdentifier" class="form-label"></label>
+                    <input asp-for="CreateInput.AssetIdentifier" class="form-control" placeholder="Vehicle No / Model" />
+                    <span asp-validation-for="CreateInput.AssetIdentifier" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CreateInput.ScheduledDate" class="form-label"></label>
+                    <input asp-for="CreateInput.ScheduledDate" type="date" class="form-control" />
+                    <span asp-validation-for="CreateInput.ScheduledDate" class="text-danger"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="CreateInput.Notes" class="form-label"></label>
+                    <textarea asp-for="CreateInput.Notes" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="CreateInput.Notes" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Create Order (Stage 1)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Order No</th>
+            <th>Customer</th>
+            <th>Service</th>
+            <th>Asset</th>
+            <th>Stage</th>
+            <th>Scheduled</th>
+            <th>Update Stage</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var order in Model.Orders)
+    {
+        <tr>
+            <td>
+                <a asp-page="/Orders/Details" asp-route-id="@order.Id">@order.OrderNumber</a>
+            </td>
+            <td>@order.CustomerName</td>
+            <td>@order.ServiceTitle</td>
+            <td>@order.AssetType @order.AssetIdentifier</td>
+            <td><span class="badge @Model.GetStageBadgeClass(order.CurrentStageNo)">@order.CurrentStageNo - @order.CurrentStageName</span></td>
+            <td>@order.ScheduledDate?.ToString("dd MMM yyyy")</td>
+            <td>
+                <form method="post" asp-page-handler="UpdateStage" class="d-flex gap-2">
+                    <input type="hidden" name="UpdateInput.OrderId" value="@order.Id" />
+                    <select name="UpdateInput.StageNo" class="form-select form-select-sm" style="min-width:220px;">
+                        @foreach (var stage in Model.StageOptions)
+                        {
+                            <option value="@stage.Value" selected="@(order.CurrentStageNo.ToString() == stage.Value)">@stage.Text</option>
+                        }
+                    </select>
+                    <input type="text" name="UpdateInput.Remarks" class="form-control form-control-sm" placeholder="Remarks" />
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                </form>
+            </td>
+            <td>
+                <div class="d-flex gap-1">
+                    <a asp-page="/Orders/Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-secondary">Timeline</a>
+                    <a asp-page="/Orders/Details" asp-route-id="@order.Id" asp-page-handler="ExportPdf" class="btn btn-sm btn-outline-primary">Export PDF</a>
+                </div>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
