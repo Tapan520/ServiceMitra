@@ -163,6 +163,7 @@ FROM scheduled_messages s
 INNER JOIN customers c ON c.id = s.customer_id
 WHERE s.is_active = 1
   AND s.next_run_utc <= @utcNow
+  AND NOT (s.channel = 'whatsapp' AND c.whatsapp_opt_out = 1)
 ORDER BY s.next_run_utc, s.id
 LIMIT @batchSize;";
 
@@ -376,6 +377,8 @@ VALUES
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        error = error.Length > 500 ? error[..500] : error;
 
         const string updateSql = @"
 UPDATE scheduled_messages

@@ -30,7 +30,8 @@ public sealed class IndexModel : PageModel
     public int TotalItems { get; private set; }
     public int TotalPages { get; private set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
+    [FromQuery(Name = "page")]
+    [BindProperty(SupportsGet = true)]
     public int RequestedPage { get; set; } = 1;
 
     [BindProperty]

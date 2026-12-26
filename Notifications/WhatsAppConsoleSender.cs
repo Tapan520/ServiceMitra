@@ -19,4 +19,9 @@ public sealed class WhatsAppConsoleSender : IWhatsAppSender
         _logger.LogInformation("[Phase-1 Stub] WhatsApp message to {To}: {Message}", to, message);
         return Task.FromResult(NotificationResult.Ok(Guid.NewGuid().ToString("N")));
     }
+
+    public Task<NotificationResult> SendTemplateAsync(string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
+    {
+        return SendAsync(to, $"template {templateName} ({languageCode}): {string.Join(" | ", bodyParameters)}", cancellationToken);
+    }
 }

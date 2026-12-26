@@ -4,10 +4,10 @@
     ViewData["Title"] = "Webhook Delivery/Read Logs";
 }
 
-<h2>Webhook Delivery/Read Logs</h2>
-<p class="text-muted">Track WhatsApp webhook delivery/read events mapped to outbound messages.</p>
+<h2 class="page-title">Webhook Delivery/Read Logs</h2>
+<p class="page-subtitle mb-4">Track WhatsApp webhook delivery/read events mapped to outbound messages.</p>
 
-<div class="card mb-3">
+<div class="card sr-card mb-3">
     <div class="card-body">
         <form method="get" class="row g-2 align-items-end">
             <div class="col-md-3">
@@ -64,6 +64,7 @@
     <small class="text-muted">Page @Model.PageNo of @Model.TotalPages</small>
 </div>
 
+<div class="table-wrap">
 <div class="table-responsive">
     <table class="table table-striped table-sm align-middle">
         <thead>
@@ -109,6 +110,7 @@
         }
         </tbody>
     </table>
+</div>
 </div>
 
 <nav>

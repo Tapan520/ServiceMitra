@@ -24,28 +24,6 @@
                     <input asp-for="Input.FullName" class="form-control" />
                     <span asp-validation-for="Input.FullName" class="text-danger"></span>
                 </div>
-
-@if (Model.TotalPages > 1)
-{
-    <nav aria-label="Customers pagination" class="mt-3">
-        <ul class="pagination">
-            <li class="page-item @(Model.PageNumber == 1 ? "disabled" : null)">
-                <a class="page-link" asp-page="/Customers/Index" asp-route-page="@(Model.PageNumber - 1)">Previous</a>
-            </li>
-
-            @for (var i = 1; i <= Model.TotalPages; i++)
-            {
-                <li class="page-item @(i == Model.PageNumber ? "active" : null)">
-                    <a class="page-link" asp-page="/Customers/Index" asp-route-page="@i">@i</a>
-                </li>
-            }
-
-            <li class="page-item @(Model.PageNumber == Model.TotalPages ? "disabled" : null)">
-                <a class="page-link" asp-page="/Customers/Index" asp-route-page="@(Model.PageNumber + 1)">Next</a>
-            </li>
-        </ul>
-    </nav>
-}
                 <div class="col-md-4">
                     <label asp-for="Input.PhoneNumber" class="form-label"></label>
                     <input asp-for="Input.PhoneNumber" class="form-control" />
@@ -66,6 +44,20 @@
                     <input asp-for="Input.ServiceType" class="form-control" placeholder="Salon, Car Service, AC Service..." />
                     <span asp-validation-for="Input.ServiceType" class="text-danger"></span>
                 </div>
+        <div class="col-md-4">
+            <label asp-for="Input.DateOfBirth" class="form-label"></label>
+            <input asp-for="Input.DateOfBirth" type="date" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Input.AnniversaryDate" class="form-label"></label>
+            <input asp-for="Input.AnniversaryDate" type="date" class="form-control" />
+        </div>
+        <div class="col-md-4 align-self-end">
+            <div class="form-check">
+                <input asp-for="Input.WhatsAppOptOut" class="form-check-input" />
+                <label asp-for="Input.WhatsAppOptOut" class="form-check-label"></label>
+            </div>
+        </div>
             </div>
 
             <div class="mt-3">

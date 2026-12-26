@@ -11,7 +11,10 @@
 else
 {
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Order @Model.Order.OrderNumber</h2>
+        <div>
+            <h2 class="page-title mb-1">Order @Model.Order.OrderNumber</h2>
+            <div class="page-subtitle">Detailed timeline and stage progression</div>
+        </div>
         <div class="d-flex gap-2 no-print">
             <a asp-page="/Orders/Details" asp-route-id="@Model.Order.Id" asp-page-handler="ExportPdf" class="btn btn-outline-primary">Export PDF</a>
             <button type="button" class="btn btn-outline-dark" onclick="window.print()">Print</button>
@@ -19,7 +22,7 @@ else
         </div>
     </div>
 
-    <div class="card mb-4">
+    <div class="card sr-card mb-4">
         <div class="card-header">Order Summary</div>
         <div class="card-body">
             <div class="row g-3">
@@ -34,7 +37,7 @@ else
         </div>
     </div>
 
-    <div class="card">
+    <div class="card sr-card">
         <div class="card-header">Stage History Timeline</div>
         <div class="card-body">
             @if (Model.Order.StageHistory.Count == 0)

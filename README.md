@@ -44,6 +44,15 @@
 - Mobile endpoints for customers/invoices/orders/greetings
 - WhatsApp webhook verify + payload receive endpoint
 
+## Template messages and occasions
+
+1. Get each template approved in Meta WhatsApp Manager (body variables only; header and button variables are not supported).
+2. Admin/SuperAdmin: **WhatsApp Templates** - enter the same name, language and body, then mark it Approved. Four Draft samples are created on first run.
+3. Shop owner: **Message Setup** - pick templates for service reminders, birthdays, anniversaries and festivals.
+4. Customers: add date of birth / anniversary. A customer who replies STOP is opted out of WhatsApp messages.
+
+Occasion times use `Messaging:TimeZone` (default `Asia/Kolkata`). Greetings, Campaigns and bill messages still send free text, which Meta delivers only within 24 hours of the customer's last message.
+
 ## Prerequisites
 
 - .NET SDK 9+

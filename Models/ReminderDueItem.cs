@@ -12,4 +12,7 @@ public sealed class ReminderDueItem
     public string? WhatsAppNumber { get; set; }
     public string? Email { get; set; }
     public DateTime? NextServiceDate { get; set; }
+    public long OwnerUserId { get; set; }
+    public string? ServiceType { get; set; }
+    public bool WhatsAppOptOut { get; set; }
 }

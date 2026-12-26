@@ -4,14 +4,15 @@
     ViewData["Title"] = "Orders 1-7";
 }
 
-<h2>Orders (Stage 1 to 7)</h2>
+<h2 class="page-title">Orders (Stage 1 to 7)</h2>
+<p class="page-subtitle mb-4">Track complete service lifecycle, update stage status, and export order timelines.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
     <div class="alert alert-success">@Model.StatusMessage</div>
 }
 
-<div class="card mb-4">
+<div class="card sr-card mb-4">
     <div class="card-header">Filter Orders</div>
     <div class="card-body">
         <form method="get" class="row g-3 align-items-end">
@@ -39,7 +40,7 @@
     </div>
 </div>
 
-<div class="card mb-4">
+<div class="card sr-card mb-4">
     <div class="card-header">Create Order</div>
     <div class="card-body">
         <form method="post" asp-page-handler="Create">
@@ -90,54 +91,58 @@
     </div>
 </div>
 
-<table class="table table-striped align-middle">
-    <thead>
-        <tr>
-            <th>Order No</th>
-            <th>Customer</th>
-            <th>Service</th>
-            <th>Asset</th>
-            <th>Stage</th>
-            <th>Scheduled</th>
-            <th>Update Stage</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-    @foreach (var order in Model.Orders)
-    {
-        <tr>
-            <td>
-                <a asp-page="/Orders/Details" asp-route-id="@order.Id">@order.OrderNumber</a>
-            </td>
-            <td>@order.CustomerName</td>
-            <td>@order.ServiceTitle</td>
-            <td>@order.AssetType @order.AssetIdentifier</td>
-            <td><span class="badge @Model.GetStageBadgeClass(order.CurrentStageNo)">@order.CurrentStageNo - @order.CurrentStageName</span></td>
-            <td>@order.ScheduledDate?.ToString("dd MMM yyyy")</td>
-            <td>
-                <form method="post" asp-page-handler="UpdateStage" class="d-flex gap-2">
-                    <input type="hidden" name="UpdateInput.OrderId" value="@order.Id" />
-                    <select name="UpdateInput.StageNo" class="form-select form-select-sm" style="min-width:220px;">
-                        @foreach (var stage in Model.StageOptions)
-                        {
-                            <option value="@stage.Value" selected="@(order.CurrentStageNo.ToString() == stage.Value)">@stage.Text</option>
-                        }
-                    </select>
-                    <input type="text" name="UpdateInput.Remarks" class="form-control form-control-sm" placeholder="Remarks" />
-                    <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
-                </form>
-            </td>
-            <td>
-                <div class="d-flex gap-1">
-                    <a asp-page="/Orders/Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-secondary">Timeline</a>
-                    <a asp-page="/Orders/Details" asp-route-id="@order.Id" asp-page-handler="ExportPdf" class="btn btn-sm btn-outline-primary">Export PDF</a>
-                </div>
-            </td>
-        </tr>
-    }
-    </tbody>
-</table>
+<div class="table-wrap">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Order No</th>
+                    <th>Customer</th>
+                    <th>Service</th>
+                    <th>Asset</th>
+                    <th>Stage</th>
+                    <th>Scheduled</th>
+                    <th>Update Stage</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var order in Model.Orders)
+            {
+                <tr>
+                    <td>
+                        <a asp-page="/Orders/Details" asp-route-id="@order.Id">@order.OrderNumber</a>
+                    </td>
+                    <td>@order.CustomerName</td>
+                    <td>@order.ServiceTitle</td>
+                    <td>@order.AssetType @order.AssetIdentifier</td>
+                    <td><span class="badge @Model.GetStageBadgeClass(order.CurrentStageNo)">@order.CurrentStageNo - @order.CurrentStageName</span></td>
+                    <td>@order.ScheduledDate?.ToString("dd MMM yyyy")</td>
+                    <td>
+                        <form method="post" asp-page-handler="UpdateStage" class="d-flex gap-2">
+                            <input type="hidden" name="UpdateInput.OrderId" value="@order.Id" />
+                            <select name="UpdateInput.StageNo" class="form-select form-select-sm" style="min-width:220px;">
+                                @foreach (var stage in Model.StageOptions)
+                                {
+                                    <option value="@stage.Value" selected="@(order.CurrentStageNo.ToString() == stage.Value)">@stage.Text</option>
+                                }
+                            </select>
+                            <input type="text" name="UpdateInput.Remarks" class="form-control form-control-sm" placeholder="Remarks" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                        </form>
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <a asp-page="/Orders/Details" asp-route-id="@order.Id" class="btn btn-sm btn-outline-secondary">Timeline</a>
+                            <a asp-page="/Orders/Details" asp-route-id="@order.Id" asp-page-handler="ExportPdf" class="btn btn-sm btn-outline-primary">Export PDF</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

@@ -1,4 +1,5 @@
 using ServiceMitra.Data;
+using ServiceMitra.Messaging;
 using ServiceMitra.Notifications;
 using ServiceMitra.Reminders;
 using ServiceMitra.Repositories;
@@ -29,6 +30,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Greetings", "OperatorAccess");
     options.Conventions.AuthorizeFolder("/Campaigns", "OperatorAccess");
     options.Conventions.AuthorizeFolder("/Admin", "AdminOrSuperAdmin");
+    options.Conventions.AuthorizeFolder("/Messaging", "ShopMessaging");
 });
 
 builder.Services
@@ -48,6 +50,9 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy("OperatorAccess", policy =>
         policy.RequireRole(AppRoles.Admin, AppRoles.SuperAdmin, AppRoles.ShopOwner, AppRoles.Customer));
+
+    options.AddPolicy("ShopMessaging", policy =>
+        policy.RequireRole(AppRoles.Admin, AppRoles.SuperAdmin, AppRoles.ShopOwner));
 
     options.AddPolicy("SuperAdminOnly", policy =>
         policy.RequireRole(AppRoles.SuperAdmin));
@@ -70,6 +75,9 @@ builder.Services.AddScoped<IOrderTimelinePdfExporter, OrderTimelinePdfExporter>(
 builder.Services.AddScoped<IReminderRepository, ReminderRepository>();
 builder.Services.AddScoped<IScheduledMessageRepository, ScheduledMessageRepository>();
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+builder.Services.Configure<MessagingOptions>(builder.Configuration.GetSection("Messaging"));
+builder.Services.AddScoped<IMessagingRepository, MessagingRepository>();
+builder.Services.AddScoped<ITemplateMessenger, TemplateMessenger>();
 builder.Services.AddScoped<IReminderDispatcher, ReminderDispatcher>();
 builder.Services.AddHttpClient<IWhatsAppSender, WhatsAppCloudSender>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
@@ -77,6 +85,7 @@ builder.Services.AddHttpClient<ISmsSender, TwilioSmsSender>();
 builder.Services.AddScoped<ICustomerMessageService, CustomerMessageService>();
 builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.AddHostedService<ScheduledMessageWorker>();
+builder.Services.AddHostedService<OccasionWorker>();
 
 var app = builder.Build();
 
@@ -128,7 +137,9 @@ app.MapGet("/api/mobile/customers", async (System.Security.Claims.ClaimsPrincipa
         PhoneNumber = x.PhoneNumber,
         WhatsAppNumber = x.WhatsAppNumber,
         Email = x.Email,
-        ServiceType = x.ServiceType
+        ServiceType = x.ServiceType,
+        DateOfBirth = x.DateOfBirth,
+        AnniversaryDate = x.AnniversaryDate
     });
 
     return Results.Ok(response);
@@ -147,7 +158,9 @@ app.MapPost("/api/mobile/customers", async (System.Security.Claims.ClaimsPrincip
         PhoneNumber = Normalize(request.PhoneNumber),
         WhatsAppNumber = Normalize(request.WhatsAppNumber),
         Email = Normalize(request.Email),
-        ServiceType = Normalize(request.ServiceType)
+        ServiceType = Normalize(request.ServiceType),
+        DateOfBirth = request.DateOfBirth,
+        AnniversaryDate = request.AnniversaryDate
     };
 
     var ownerUserId = GetOwnerScopeUserId(user);
@@ -385,6 +398,7 @@ app.MapPost("/api/webhooks/whatsapp", async (
     HttpContext context,
     ILoggerFactory loggerFactory,
     IReminderRepository reminderRepository,
+    ICustomerRepository customerRepository,
     IAdminPanelRepository adminPanelRepository,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
@@ -438,6 +452,15 @@ app.MapPost("/api/webhooks/whatsapp", async (
     }
 
     var inboundSaved = await reminderRepository.SaveInboundWhatsAppMessagesAsync(inboundMessages, payload, cancellationToken);
+
+    foreach (var inbound in inboundMessages)
+    {
+        var text = inbound.MessageText?.Trim().ToUpperInvariant();
+        if (text is "STOP" or "UNSUBSCRIBE" && !string.IsNullOrWhiteSpace(inbound.FromNumber))
+        {
+            await customerRepository.OptOutWhatsAppAsync(inbound.FromNumber, cancellationToken);
+        }
+    }
 
     return Results.Ok(new { received = true, processed, matched, inboundReceived = inboundMessages.Count, inboundSaved });
 }).AllowAnonymous();

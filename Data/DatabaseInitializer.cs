@@ -219,6 +219,82 @@ CREATE TABLE IF NOT EXISTS shops (
     INDEX ix_shops_admin_user_id (admin_user_id)
 );
 
+CREATE TABLE IF NOT EXISTS message_templates (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    display_name VARCHAR(120) NOT NULL,
+    occasion_type VARCHAR(20) NOT NULL,
+    meta_template_name VARCHAR(120) NOT NULL,
+    language_code VARCHAR(10) NOT NULL,
+    category VARCHAR(20) NOT NULL,
+    body_text VARCHAR(1024) NOT NULL,
+    variables VARCHAR(200) NOT NULL,
+    email_subject VARCHAR(200) NULL,
+    status VARCHAR(20) NOT NULL,
+    created_by_user_id BIGINT NULL,
+    created_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_message_templates UNIQUE (occasion_type, meta_template_name, language_code)
+);
+
+-- owner_user_id 0 holds the platform defaults, used for customers without a shop owner.
+CREATE TABLE IF NOT EXISTS shop_occasion_settings (
+    owner_user_id BIGINT NOT NULL,
+    occasion_type VARCHAR(20) NOT NULL,
+    template_id BIGINT NOT NULL,
+    send_whatsapp TINYINT(1) NOT NULL DEFAULT 1,
+    send_sms TINYINT(1) NOT NULL DEFAULT 0,
+    send_email TINYINT(1) NOT NULL DEFAULT 0,
+    send_time TIME NOT NULL DEFAULT '10:00:00',
+    offer_text VARCHAR(200) NULL,
+    is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    PRIMARY KEY (owner_user_id, occasion_type),
+    CONSTRAINT fk_occasion_settings_template FOREIGN KEY (template_id) REFERENCES message_templates(id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_special_occasions (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    occasion_date DATE NOT NULL,
+    repeats_yearly TINYINT(1) NOT NULL DEFAULT 0,
+    template_id BIGINT NOT NULL,
+    send_whatsapp TINYINT(1) NOT NULL DEFAULT 1,
+    send_sms TINYINT(1) NOT NULL DEFAULT 0,
+    send_email TINYINT(1) NOT NULL DEFAULT 0,
+    send_time TIME NOT NULL DEFAULT '10:00:00',
+    offer_text VARCHAR(200) NULL,
+    created_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_special_occasions_template FOREIGN KEY (template_id) REFERENCES message_templates(id),
+    INDEX ix_special_occasions_owner (owner_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS occasion_dispatch_log (
+    customer_id BIGINT NOT NULL,
+    occasion_key VARCHAR(40) NOT NULL,
+    occasion_year INT NOT NULL,
+    channel VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    attempts INT NOT NULL DEFAULT 1,
+    error VARCHAR(500) NULL,
+    updated_utc DATETIME NOT NULL,
+    PRIMARY KEY (customer_id, occasion_key, occasion_year, channel),
+    CONSTRAINT fk_occasion_log_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
+);
+
+-- Samples only. Submit the same text in Meta WhatsApp Manager, then mark them Approved.
+INSERT INTO message_templates (display_name, occasion_type, meta_template_name, language_code, category, body_text, variables, email_subject, status)
+SELECT * FROM (
+    SELECT 'Service reminder' AS a, 'service' AS b, 'service_reminder' AS c, 'en' AS d, 'UTILITY' AS e,
+           'Hi {{1}}, your {{2}} at {{3}} is due on {{4}}. Reply to book a time.' AS f,
+           'customer_name,service_type,shop_name,next_service_date' AS g, 'Service reminder' AS h, 'Draft' AS i
+    UNION ALL SELECT 'Birthday wishes', 'birthday', 'birthday_wishes', 'en', 'MARKETING',
+           'Happy birthday {{1}}! Warm wishes from all of us at {{2}}.', 'customer_name,shop_name', 'Happy Birthday', 'Draft'
+    UNION ALL SELECT 'Anniversary wishes', 'anniversary', 'anniversary_wishes', 'en', 'MARKETING',
+           'Happy anniversary {{1}}! Best wishes from all of us at {{2}}.', 'customer_name,shop_name', 'Happy Anniversary', 'Draft'
+    UNION ALL SELECT 'Festival greeting', 'festival', 'festival_greeting', 'en', 'MARKETING',
+           'Hi {{1}}, warm wishes for {{2}} from {{3}}. We look forward to seeing you.', 'customer_name,occasion_name,shop_name', 'Season''s Greetings', 'Draft'
+) AS seed
+WHERE NOT EXISTS (SELECT 1 FROM message_templates);
+
 INSERT INTO app_roles (role_name)
 SELECT 'SuperAdmin' WHERE NOT EXISTS (SELECT 1 FROM app_roles WHERE role_name = 'SuperAdmin');
 
@@ -331,6 +407,42 @@ LIMIT 1;
             "updated_utc",
             "ALTER TABLE outbound_messages ADD COLUMN updated_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;",
             cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "date_of_birth",
+            "ALTER TABLE customers ADD COLUMN date_of_birth DATE NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "anniversary_date",
+            "ALTER TABLE customers ADD COLUMN anniversary_date DATE NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "whatsapp_opt_out",
+            "ALTER TABLE customers ADD COLUMN whatsapp_opt_out TINYINT(1) NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        // Occasion greetings are logged here too and have no reminder schedule.
+        await using (var checkCommand = connection.CreateCommand())
+        {
+            checkCommand.CommandText = @"
+SELECT IS_NULLABLE FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'outbound_messages' AND COLUMN_NAME = 'schedule_id';";
+
+            if (Convert.ToString(await checkCommand.ExecuteScalarAsync(cancellationToken)) == "NO")
+            {
+                await using var nullableCommand = connection.CreateCommand();
+                nullableCommand.CommandText = "ALTER TABLE outbound_messages MODIFY schedule_id BIGINT NULL;";
+                await nullableCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
 
         await EnsureIndexExistsAsync(
             connection,

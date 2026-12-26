@@ -34,7 +34,10 @@ public sealed class EditModel : PageModel
             PhoneNumber = customer.PhoneNumber,
             WhatsAppNumber = customer.WhatsAppNumber,
             Email = customer.Email,
-            ServiceType = customer.ServiceType
+            ServiceType = customer.ServiceType,
+            DateOfBirth = customer.DateOfBirth,
+            AnniversaryDate = customer.AnniversaryDate,
+            WhatsAppOptOut = customer.WhatsAppOptOut
         };
 
         return Page();
@@ -59,7 +62,10 @@ public sealed class EditModel : PageModel
             PhoneNumber = Normalize(Input.PhoneNumber),
             WhatsAppNumber = Normalize(Input.WhatsAppNumber),
             Email = Normalize(Input.Email),
-            ServiceType = Normalize(Input.ServiceType)
+            ServiceType = Normalize(Input.ServiceType),
+            DateOfBirth = Input.DateOfBirth,
+            AnniversaryDate = Input.AnniversaryDate,
+            WhatsAppOptOut = Input.WhatsAppOptOut
         }, CurrentOwnerUserId, cancellationToken);
 
         return RedirectToPage("/Customers/Index");
@@ -108,5 +114,16 @@ public sealed class EditModel : PageModel
         [StringLength(80)]
         [Display(Name = "Service Type")]
         public string? ServiceType { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Date of Birth")]
+        public DateTime? DateOfBirth { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Anniversary")]
+        public DateTime? AnniversaryDate { get; set; }
+
+        [Display(Name = "Do not send WhatsApp")]
+        public bool WhatsAppOptOut { get; set; }
     }
 }

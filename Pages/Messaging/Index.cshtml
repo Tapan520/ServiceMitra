@@ -1,0 +1,143 @@
+@page
+@using ServiceMitra.Models
+@model ServiceMitra.Pages.Messaging.IndexModel
+@{
+    ViewData["Title"] = "Message Setup";
+    List<MessageTemplate> Approved(string type) =>
+        Model.Templates.Where(t => t.OccasionType == type && t.Status == TemplateStatuses.Approved).ToList();
+}
+
+<h2 class="page-title">Message Setup</h2>
+<p class="page-subtitle mb-4">
+    Choose which approved message goes out for each occasion.
+    @if (Model.IsPlatformDefault)
+    {
+        <strong>You are editing the platform defaults, used for customers that have no shop owner. Shops without their own service template also use the default.</strong>
+    }
+</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@foreach (var type in new[] { OccasionTypes.Service, OccasionTypes.Birthday, OccasionTypes.Anniversary })
+{
+    var current = Model.Settings.FirstOrDefault(s => s.OccasionType == type);
+    var isService = type == OccasionTypes.Service;
+    <div class="card sr-card mb-3">
+        <div class="card-header">@(isService ? "Service reminder" : type == OccasionTypes.Birthday ? "Birthday" : "Anniversary")</div>
+        <div class="card-body">
+            <form method="post" asp-page-handler="Setting">
+                <input type="hidden" name="occasionType" value="@type" />
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="template_@type">Approved template</label>
+                        <select class="form-select" name="templateId" id="template_@type">
+                            <option value="0">-- none --</option>
+                            @foreach (var t in Approved(type))
+                            {
+                                <option value="@t.Id" selected="@(current?.TemplateId == t.Id)">@t.DisplayName (@t.LanguageCode): @t.BodyText</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="offer_@type">Offer text (if the template uses it)</label>
+                        <input class="form-control" name="offerText" id="offer_@type" maxlength="200" value="@current?.OfferText" />
+                    </div>
+                    @if (isService)
+                    {
+                        <div class="col-12 form-text">The channel and number of days before are set on each invoice.</div>
+                    }
+                    else
+                    {
+                        <div class="col-md-3">
+                            <label class="form-label" for="time_@type">Send at</label>
+                            <input type="time" class="form-control" name="sendTime" id="time_@type" value="@((current?.SendTime ?? new TimeSpan(10, 0, 0)).ToString(@"hh\:mm"))" />
+                        </div>
+                        <div class="col-md-9 d-flex gap-3 align-items-end flex-wrap">
+                            <label><input type="checkbox" name="sendWhatsApp" value="true" checked="@(current?.SendWhatsApp ?? true)" /> WhatsApp</label>
+                            <label><input type="checkbox" name="sendSms" value="true" checked="@(current?.SendSms ?? false)" /> SMS</label>
+                            <label><input type="checkbox" name="sendEmail" value="true" checked="@(current?.SendEmail ?? false)" /> Email</label>
+                            <label><input type="checkbox" name="isEnabled" value="true" checked="@(current?.IsEnabled ?? false)" /> <strong>Send automatically</strong></label>
+                        </div>
+                    }
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Save</button>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card sr-card mb-3">
+    <div class="card-header">Festivals and special occasions (sent to all your customers)</div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="AddOccasion">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="occ_title">Occasion</label>
+                    <input class="form-control" name="title" id="occ_title" maxlength="120" placeholder="Diwali" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="occ_date">Date</label>
+                    <input type="date" class="form-control" name="occasionDate" id="occ_date" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="occ_time">Send at</label>
+                    <input type="time" class="form-control" name="sendTime" id="occ_time" value="10:00" />
+                </div>
+                <div class="col-md-3 align-self-end">
+                    <label><input type="checkbox" name="repeatsYearly" value="true" /> Same date every year</label>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="occ_template">Approved template</label>
+                    <select class="form-select" name="templateId" id="occ_template">
+                        @foreach (var t in Approved(OccasionTypes.Festival))
+                        {
+                            <option value="@t.Id">@t.DisplayName (@t.LanguageCode): @t.BodyText</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="occ_offer">Offer text (if the template uses it)</label>
+                    <input class="form-control" name="offerText" id="occ_offer" maxlength="200" />
+                </div>
+                <div class="col-12 d-flex gap-3 flex-wrap">
+                    <label><input type="checkbox" name="sendWhatsApp" value="true" checked /> WhatsApp</label>
+                    <label><input type="checkbox" name="sendSms" value="true" /> SMS</label>
+                    <label><input type="checkbox" name="sendEmail" value="true" /> Email</label>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-3">Add Occasion</button>
+        </form>
+
+        <div class="table-wrap mt-3">
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead><tr><th>Occasion</th><th>Date</th><th>Time</th><th>Template</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.Occasions)
+                {
+                    <tr>
+                        <td>@o.Title</td>
+                        <td>@o.OccasionDate.ToString(o.RepeatsYearly ? "dd MMM" : "dd MMM yyyy") @(o.RepeatsYearly ? "(yearly)" : "")</td>
+                        <td>@o.SendTime.ToString(@"hh\:mm")</td>
+                        <td>@Model.Templates.FirstOrDefault(t => t.Id == o.TemplateId)?.DisplayName</td>
+                        <td>
+                            <form method="post" asp-page-handler="DeleteOccasion">
+                                <input type="hidden" name="id" value="@o.Id" />
+                                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        </div>
+    </div>
+</div>

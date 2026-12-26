@@ -4,8 +4,8 @@
     ViewData["Title"] = "Integration Settings";
 }
 
-<h2>Integration Settings</h2>
-<p class="text-muted">Configure Web API credentials and messaging providers from admin panel.</p>
+<h2 class="page-title">Integration Settings</h2>
+<p class="page-subtitle mb-4">Configure Web API credentials and messaging providers from admin panel.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
@@ -15,7 +15,7 @@
 <form method="post" asp-page-handler="Save">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-    <div class="card mb-3">
+    <div class="card sr-card mb-3">
         <div class="card-header">Web API</div>
         <div class="card-body row g-3">
             <div class="col-md-6">
@@ -31,7 +31,7 @@
         </div>
     </div>
 
-    <div class="card mb-3">
+    <div class="card sr-card mb-3">
         <div class="card-header">WhatsApp Cloud API</div>
         <div class="card-body row g-3">
             <div class="col-12 form-check">
@@ -65,7 +65,7 @@
         </div>
     </div>
 
-    <div class="card mb-3">
+    <div class="card sr-card mb-3">
         <div class="card-header">Email (SMTP)</div>
         <div class="card-body row g-3">
             <div class="col-md-4">
@@ -100,7 +100,7 @@
         </div>
     </div>
 
-    <div class="card mb-3">
+    <div class="card sr-card mb-3">
         <div class="card-header">SMS</div>
         <div class="card-body row g-3">
             <div class="col-md-4 form-check ms-2">

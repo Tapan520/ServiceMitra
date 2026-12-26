@@ -21,6 +21,11 @@ public sealed class CustomerMessageService : ICustomerMessageService
             ? "whatsapp"
             : channel.Trim().ToLowerInvariant();
 
+        if (normalizedChannel == "whatsapp" && customer.WhatsAppOptOut)
+        {
+            return Task.FromResult(NotificationResult.Fail("Customer has opted out of WhatsApp messages."));
+        }
+
         return normalizedChannel switch
         {
             "email" => _emailSender.SendAsync(customer.Email ?? string.Empty, subject, message, cancellationToken),

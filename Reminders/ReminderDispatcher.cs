@@ -1,5 +1,7 @@
+using ServiceMitra.Messaging;
 using ServiceMitra.Models;
 using ServiceMitra.Notifications;
+using ServiceMitra.Repositories;
 
 namespace ServiceMitra.Reminders;
 
@@ -9,8 +11,18 @@ public sealed class ReminderDispatcher : IReminderDispatcher
     private readonly IEmailSender _emailSender;
     private readonly ISmsSender _smsSender;
 
-    public ReminderDispatcher(IWhatsAppSender whatsAppSender, IEmailSender emailSender, ISmsSender smsSender)
+    private readonly IMessagingRepository _messagingRepository;
+    private readonly ITemplateMessenger _templateMessenger;
+
+    public ReminderDispatcher(
+        IWhatsAppSender whatsAppSender,
+        IEmailSender emailSender,
+        ISmsSender smsSender,
+        IMessagingRepository messagingRepository,
+        ITemplateMessenger templateMessenger)
     {
+        _messagingRepository = messagingRepository;
+        _templateMessenger = templateMessenger;
         _whatsAppSender = whatsAppSender;
         _emailSender = emailSender;
         _smsSender = smsSender;
@@ -19,6 +31,22 @@ public sealed class ReminderDispatcher : IReminderDispatcher
     public async Task<DispatchResult> DispatchAsync(ReminderDueItem item, CancellationToken cancellationToken = default)
     {
         var message = BuildMessage(item);
+        if (item.WhatsAppOptOut && string.Equals(item.Channel, "whatsapp", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DispatchResult
+            {
+                Destination = item.WhatsAppNumber ?? string.Empty,
+                MessageBody = message,
+                Error = "Customer has opted out of WhatsApp messages."
+            };
+        }
+
+        var setting = await _messagingRepository.GetServiceSettingAsync(item.OwnerUserId, cancellationToken);
+        if (setting is not null)
+        {
+            return await DispatchTemplateAsync(item, setting, cancellationToken);
+        }
+
         if (string.Equals(item.Channel, "email", StringComparison.OrdinalIgnoreCase))
         {
             var emailDestination = item.Email ?? string.Empty;
@@ -72,6 +100,50 @@ public sealed class ReminderDispatcher : IReminderDispatcher
             MessageBody = message,
             ProviderMessageId = result.ProviderMessageId,
             Error = result.Error
+        };
+    }
+
+    private async Task<DispatchResult> DispatchTemplateAsync(ReminderDueItem item, ShopOccasionSetting setting, CancellationToken cancellationToken)
+    {
+        var template = await _messagingRepository.GetTemplateAsync(setting.TemplateId, cancellationToken);
+        if (template is null || template.Status != TemplateStatuses.Approved)
+        {
+            return new DispatchResult
+            {
+                Destination = item.WhatsAppNumber ?? string.Empty,
+                MessageBody = BuildMessage(item),
+                Error = "The selected service template is no longer approved. Choose another in Message Setup."
+            };
+        }
+
+        var customer = new Customer
+        {
+            Id = item.CustomerId,
+            FullName = item.CustomerName,
+            PhoneNumber = item.PhoneNumber,
+            WhatsAppNumber = item.WhatsAppNumber,
+            Email = item.Email
+        };
+
+        var values = new Dictionary<string, string?>
+        {
+            ["customer_name"] = item.CustomerName,
+            ["shop_name"] = await _messagingRepository.GetShopNameAsync(item.OwnerUserId, cancellationToken),
+            ["service_type"] = item.ServiceType,
+            ["next_service_date"] = item.NextServiceDate?.ToString("dd MMM yyyy"),
+            ["occasion_name"] = "Service Reminder",
+            ["offer"] = setting.OfferText
+        };
+
+        var sent = await _templateMessenger.SendAsync(customer, item.Channel, template, values, cancellationToken);
+
+        return new DispatchResult
+        {
+            Success = sent.Result.Success,
+            Destination = sent.Destination,
+            MessageBody = sent.MessageBody,
+            ProviderMessageId = sent.Result.ProviderMessageId,
+            Error = sent.Result.Error
         };
     }
 

@@ -25,6 +25,9 @@ SELECT rs.id AS schedule_id,
        c.phone_number,
        c.whatsapp_number,
        c.email,
+       c.owner_user_id,
+       c.service_type,
+       c.whatsapp_opt_out,
        i.next_service_date
 FROM reminder_schedules rs
 INNER JOIN customers c ON c.id = rs.customer_id
@@ -63,7 +66,10 @@ LIMIT @batchSize;";
                 PhoneNumber = reader.IsDBNull(phoneOrdinal) ? null : reader.GetString(phoneOrdinal),
                 WhatsAppNumber = reader.IsDBNull(whatsappOrdinal) ? null : reader.GetString(whatsappOrdinal),
                 Email = reader.IsDBNull(emailOrdinal) ? null : reader.GetString(emailOrdinal),
-                NextServiceDate = reader.IsDBNull(nextServiceDateOrdinal) ? null : reader.GetDateTime(nextServiceDateOrdinal)
+                NextServiceDate = reader.IsDBNull(nextServiceDateOrdinal) ? null : reader.GetDateTime(nextServiceDateOrdinal),
+                OwnerUserId = reader.IsDBNull(reader.GetOrdinal("owner_user_id")) ? 0 : reader.GetInt64("owner_user_id"),
+                ServiceType = reader.IsDBNull(reader.GetOrdinal("service_type")) ? null : reader.GetString("service_type"),
+                WhatsAppOptOut = reader.GetBoolean("whatsapp_opt_out")
             });
         }
 
@@ -185,6 +191,8 @@ VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status,
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync(cancellationToken);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+
+        error = error.Length > 500 ? error[..500] : error;
 
         const string updateSql = @"
 UPDATE reminder_schedules

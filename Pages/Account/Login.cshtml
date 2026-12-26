@@ -6,11 +6,13 @@
 
 <div class="row justify-content-center mt-4">
     <div class="col-md-5 col-lg-4">
+        <h2 class="page-title h4 text-center mb-1">Welcome back</h2>
+        <p class="page-subtitle text-center mb-4">Sign in to manage customers, reminders, and service orders.</p>
         @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
         {
             <div class="alert alert-success">@Model.StatusMessage</div>
         }
-        <div class="card shadow-sm">
+        <div class="card sr-card">
             <div class="card-header">Sign in</div>
             <div class="card-body">
                 <form method="post">

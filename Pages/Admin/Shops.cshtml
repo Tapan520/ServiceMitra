@@ -4,15 +4,15 @@
     ViewData["Title"] = "Shops & Admin Performance";
 }
 
-<h2>Shops & Admin Performance</h2>
-<p class="text-muted">Associate each shop with an admin (sales rep) and track performance KPIs for incentives.</p>
+<h2 class="page-title">Shops & Admin Performance</h2>
+<p class="page-subtitle mb-4">Associate each shop with an admin (sales rep) and track performance KPIs for incentives.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
     <div class="alert alert-success">@Model.StatusMessage</div>
 }
 
-<div class="card mb-4">
+<div class="card sr-card mb-4">
     <div class="card-header">Create Shop</div>
     <div class="card-body">
         <form method="post" asp-page-handler="Create">
@@ -44,7 +44,9 @@
 </div>
 
 <h4>Shop Assignments</h4>
-<table class="table table-striped">
+<div class="table-wrap mb-4">
+<div class="table-responsive">
+<table class="table table-striped align-middle">
     <thead>
         <tr>
             <th>Shop</th>
@@ -78,9 +80,13 @@
     }
     </tbody>
 </table>
+</div>
+</div>
 
 <h4 class="mt-4">Admin Performance</h4>
-<table class="table table-bordered">
+<div class="table-wrap">
+<div class="table-responsive">
+<table class="table table-bordered align-middle">
     <thead>
         <tr>
             <th>Admin</th>
@@ -103,6 +109,8 @@
     }
     </tbody>
 </table>
+</div>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

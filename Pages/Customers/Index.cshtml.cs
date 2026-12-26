@@ -23,7 +23,8 @@ public sealed class IndexModel : PageModel
     public int TotalItems { get; private set; }
     public int TotalPages { get; private set; }
 
-    [BindProperty(SupportsGet = true, Name = "page")]
+    [FromQuery(Name = "page")]
+    [BindProperty(SupportsGet = true)]
     public int RequestedPage { get; set; } = 1;
 
     [BindProperty]
@@ -51,7 +52,10 @@ public sealed class IndexModel : PageModel
             PhoneNumber = Normalize(Input.PhoneNumber),
             WhatsAppNumber = Normalize(Input.WhatsAppNumber),
             Email = Normalize(Input.Email),
-            ServiceType = Normalize(Input.ServiceType)
+            ServiceType = Normalize(Input.ServiceType),
+            DateOfBirth = Input.DateOfBirth,
+            AnniversaryDate = Input.AnniversaryDate,
+            WhatsAppOptOut = Input.WhatsAppOptOut
         };
 
         await _customerRepository.CreateAsync(customer, CurrentOwnerUserId, cancellationToken);
@@ -113,5 +117,16 @@ public sealed class IndexModel : PageModel
         [StringLength(80)]
         [Display(Name = "Service Type")]
         public string? ServiceType { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Date of Birth")]
+        public DateTime? DateOfBirth { get; set; }
+
+        [DataType(DataType.Date)]
+        [Display(Name = "Anniversary")]
+        public DateTime? AnniversaryDate { get; set; }
+
+        [Display(Name = "Do not send WhatsApp")]
+        public bool WhatsAppOptOut { get; set; }
     }
 }

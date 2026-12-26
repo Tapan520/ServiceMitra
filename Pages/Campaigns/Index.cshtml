@@ -4,15 +4,15 @@
     ViewData["Title"] = "Campaign Scheduler";
 }
 
-<h2>Campaign Scheduler</h2>
-<p class="text-muted">Send custom WhatsApp/SMS/Email messages now or on daily/weekly schedule to selected customers.</p>
+<h2 class="page-title">Campaign Scheduler</h2>
+<p class="page-subtitle mb-4">Send custom WhatsApp/SMS/Email messages now or on daily/weekly schedule to selected customers.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
     <div class="alert alert-success">@Model.StatusMessage</div>
 }
 
-<div class="card mb-4">
+<div class="card sr-card mb-4">
     <div class="card-header">Create Scheduled Campaign</div>
     <div class="card-body">
         <form method="post" asp-page-handler="Create">
@@ -93,7 +93,8 @@
     </div>
 </div>
 
-<h4>Scheduled Messages</h4>
+<h4 class="page-title h5 mb-3">Scheduled Messages</h4>
+<div class="table-wrap">
 <div class="table-responsive">
     <table class="table table-striped align-middle">
         <thead>
@@ -152,11 +153,18 @@
                             <button type="submit" class="btn btn-sm btn-danger">Delete</button>
                         </form>
                     </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+</div>
 
 @if (Model.TotalPages > 1)
 {
-    <nav aria-label="Campaign schedules pagination" class="mt-3">
-        <ul class="pagination">
+    <nav aria-label="Campaign schedules pagination" class="mt-3 d-flex justify-content-end">
+        <ul class="pagination pagination-sm">
             <li class="page-item @(Model.PageNumber == 1 ? "disabled" : null)">
                 <a class="page-link" asp-page="/Campaigns/Index" asp-route-page="@(Model.PageNumber - 1)">Previous</a>
             </li>
@@ -174,12 +182,6 @@
         </ul>
     </nav>
 }
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

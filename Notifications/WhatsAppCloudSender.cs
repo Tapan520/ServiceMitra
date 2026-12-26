@@ -25,7 +25,33 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
         _adminPanelRepository = adminPanelRepository;
     }
 
-    public async Task<NotificationResult> SendAsync(string to, string message, CancellationToken cancellationToken = default)
+    public Task<NotificationResult> SendAsync(string to, string message, CancellationToken cancellationToken = default)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["type"] = "text",
+            ["text"] = new { preview_url = false, body = message }
+        };
+
+        return PostAsync(to, payload, message, cancellationToken);
+    }
+
+    public Task<NotificationResult> SendTemplateAsync(string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
+    {
+        var components = bodyParameters.Count == 0
+            ? Array.Empty<object>()
+            : new object[] { new { type = "body", parameters = bodyParameters.Select(x => new { type = "text", text = x }).ToArray() } };
+
+        var payload = new Dictionary<string, object>
+        {
+            ["type"] = "template",
+            ["template"] = new { name = templateName, language = new { code = languageCode }, components }
+        };
+
+        return PostAsync(to, payload, $"template {templateName}: {string.Join(" | ", bodyParameters)}", cancellationToken);
+    }
+
+    private async Task<NotificationResult> PostAsync(string to, Dictionary<string, object> payload, string logText, CancellationToken cancellationToken)
     {
         var dbSettings = await _adminPanelRepository.GetIntegrationSettingsAsync(cancellationToken);
 
@@ -42,7 +68,7 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
 
         if (useConsoleStub)
         {
-            _logger.LogInformation("[Phase-2 Stub] WhatsApp message to {To}: {Message}", to, message);
+            _logger.LogInformation("[Phase-2 Stub] WhatsApp message to {To}: {Message}", to, logText);
             return NotificationResult.Ok(Guid.NewGuid().ToString("N"));
         }
 
@@ -52,18 +78,9 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
         }
 
         var endpoint = BuildEndpoint(baseUrl!, apiVersion!, phoneNumberId!);
-        var payload = new
-        {
-            messaging_product = "whatsapp",
-            recipient_type = "individual",
-            to = NormalizePhone(to),
-            type = "text",
-            text = new
-            {
-                preview_url = false,
-                body = message
-            }
-        };
+        payload["messaging_product"] = "whatsapp";
+        payload["recipient_type"] = "individual";
+        payload["to"] = NormalizePhone(to);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
         {

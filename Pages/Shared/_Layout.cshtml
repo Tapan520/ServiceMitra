@@ -5,21 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#2563eb" />
     <title>@ViewData["Title"] - ServiceMitra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ServiceMitra.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="sr-app">
     <header>
-        <nav class="navbar navbar-expand-lg sr-navbar mb-3" data-bs-theme="dark">
+        <nav class="navbar navbar-expand-xl sr-navbar sticky-top" data-bs-theme="dark">
             <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">ServiceMitra</a>
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-area="" asp-page="/Index">
+                    <span class="sr-brand-mark" aria-hidden="true">SM</span>
+                    <span>ServiceMitra</span>
+                </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                <div class="navbar-collapse collapse justify-content-xl-between">
                     <ul class="navbar-nav flex-grow-1 gap-lg-1">
                         <li class="nav-item">
                             <a class="nav-link" asp-area="" asp-page="/Index">Home</a>
@@ -42,8 +48,17 @@
                                 <a class="nav-link" asp-area="" asp-page="/Campaigns/Index">Campaigns</a>
                             </li>
                         }
+                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("ShopOwner"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Messaging/Index">Message Setup</a>
+                            </li>
+                        }
                         @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
                         {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Admin/Templates">WhatsApp Templates</a>
+                            </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-page="/Admin/Users">User Accounts</a>
                             </li>
@@ -64,7 +79,7 @@
                     <div class="d-flex align-items-center gap-2 ms-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            <span class="text-light small">@User.Identity.Name</span>
+                            <span class="badge text-bg-light text-dark sr-user-badge">@User.Identity.Name</span>
                             <form method="post" asp-page="/Account/Logout" class="d-inline">
                                 <button type="submit" class="btn btn-sm btn-outline-light">Logout</button>
                             </form>
@@ -74,14 +89,16 @@
                             <a asp-page="/Account/Login" class="btn btn-sm btn-outline-light">Login</a>
                             <a asp-page="/Account/Register" class="btn btn-sm btn-light">Register</a>
                         }
-                        <button id="themeToggle" type="button" class="btn btn-sm btn-outline-light" aria-label="Toggle dark mode">??</button>
+                        <button id="themeToggle" type="button" class="btn btn-sm btn-outline-light" aria-label="Toggle dark mode">
+                            <span aria-hidden="true">??</span>
+                        </button>
                     </div>
                 </div>
             </div>
         </nav>
     </header>
     <div class="container app-shell">
-        <main role="main" class="pb-3">
+        <main role="main" class="sr-main">
             @RenderBody()
         </main>
     </div>
@@ -95,7 +112,10 @@
 
     <footer class="footer text-muted sr-footer">
         <div class="container">
-            &copy; 2026 - ServiceMitra - <a asp-area="" asp-page="/Privacy">Privacy</a>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                <span>&copy; 2026 - ServiceMitra</span>
+                <a asp-area="" asp-page="/Privacy">Privacy</a>
+            </div>
         </div>
     </footer>
 
