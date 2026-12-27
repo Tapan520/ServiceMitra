@@ -3,6 +3,7 @@ namespace ServiceMitra.Models;
 public sealed class ScheduledMessageDueItem
 {
     public long Id { get; set; }
+    public long OwnerUserId { get; set; }
     public long CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }

@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS shops (
 
 CREATE TABLE IF NOT EXISTS message_templates (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_user_id BIGINT NOT NULL DEFAULT 0,
     display_name VARCHAR(120) NOT NULL,
     occasion_type VARCHAR(20) NOT NULL,
     meta_template_name VARCHAR(120) NOT NULL,
@@ -232,7 +233,7 @@ CREATE TABLE IF NOT EXISTS message_templates (
     status VARCHAR(20) NOT NULL,
     created_by_user_id BIGINT NULL,
     created_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT uq_message_templates UNIQUE (occasion_type, meta_template_name, language_code)
+    CONSTRAINT uq_message_templates_owner UNIQUE (owner_user_id, occasion_type, meta_template_name, language_code)
 );
 
 -- owner_user_id 0 holds the platform defaults, used for customers without a shop owner.
@@ -278,6 +279,23 @@ CREATE TABLE IF NOT EXISTS occasion_dispatch_log (
     updated_utc DATETIME NOT NULL,
     PRIMARY KEY (customer_id, occasion_key, occasion_year, channel),
     CONSTRAINT fk_occasion_log_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_whatsapp_accounts (
+    owner_user_id BIGINT NOT NULL PRIMARY KEY,
+    phone_number_id VARCHAR(30) NOT NULL,
+    business_account_id VARCHAR(30) NOT NULL,
+    access_token_enc TEXT NOT NULL,
+    app_secret_enc TEXT NULL,
+    display_number VARCHAR(30) NULL,
+    verified_name VARCHAR(150) NULL,
+    quality_rating VARCHAR(20) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    last_checked_utc DATETIME NOT NULL,
+    updated_by_user_id BIGINT NULL,
+    CONSTRAINT uq_shop_whatsapp_phone UNIQUE (phone_number_id),
+    CONSTRAINT uq_shop_whatsapp_waba UNIQUE (business_account_id),
+    CONSTRAINT fk_shop_whatsapp_owner FOREIGN KEY (owner_user_id) REFERENCES app_users(id)
 );
 
 -- Samples only. Submit the same text in Meta WhatsApp Manager, then mark them Approved.
@@ -443,6 +461,42 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'outbound_messages' AND COLUMN_
                 await nullableCommand.ExecuteNonQueryAsync(cancellationToken);
             }
         }
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "message_templates",
+            "owner_user_id",
+            "ALTER TABLE message_templates ADD COLUMN owner_user_id BIGINT NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        await EnsureIndexExistsAsync(
+            connection,
+            "message_templates",
+            "uq_message_templates_owner",
+            "ALTER TABLE message_templates ADD CONSTRAINT uq_message_templates_owner UNIQUE (owner_user_id, occasion_type, meta_template_name, language_code);",
+            cancellationToken);
+
+        // The earlier key would stop two shops from using the same template name.
+        await using (var oldKeyCommand = connection.CreateCommand())
+        {
+            oldKeyCommand.CommandText = @"
+SELECT COUNT(1) FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'message_templates' AND INDEX_NAME = 'uq_message_templates';";
+
+            if (Convert.ToInt32(await oldKeyCommand.ExecuteScalarAsync(cancellationToken)) > 0)
+            {
+                await using var dropCommand = connection.CreateCommand();
+                dropCommand.CommandText = "ALTER TABLE message_templates DROP INDEX uq_message_templates;";
+                await dropCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "inbound_whatsapp_messages",
+            "owner_user_id",
+            "ALTER TABLE inbound_whatsapp_messages ADD COLUMN owner_user_id BIGINT NOT NULL DEFAULT 0;",
+            cancellationToken);
 
         await EnsureIndexExistsAsync(
             connection,

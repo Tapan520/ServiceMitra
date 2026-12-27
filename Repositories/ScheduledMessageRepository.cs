@@ -148,6 +148,7 @@ INNER JOIN customers c ON c.id = s.customer_id
         const string sql = @"
 SELECT s.id,
        s.customer_id,
+       c.owner_user_id,
        c.full_name,
        c.phone_number,
        c.whatsapp_number,
@@ -190,6 +191,7 @@ LIMIT @batchSize;";
             {
                 Id = reader.GetInt64("id"),
                 CustomerId = reader.GetInt64("customer_id"),
+                OwnerUserId = reader.IsDBNull(reader.GetOrdinal("owner_user_id")) ? 0 : reader.GetInt64("owner_user_id"),
                 CustomerName = reader.GetString("full_name"),
                 PhoneNumber = reader.IsDBNull(phoneOrdinal) ? null : reader.GetString(phoneOrdinal),
                 WhatsAppNumber = reader.IsDBNull(whatsappOrdinal) ? null : reader.GetString(whatsappOrdinal),

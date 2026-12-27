@@ -4,7 +4,7 @@ namespace ServiceMitra.Repositories;
 
 public interface IMessagingRepository
 {
-    Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(long ownerUserId, CancellationToken cancellationToken = default);
     Task<MessageTemplate?> GetTemplateAsync(long id, CancellationToken cancellationToken = default);
     Task SaveTemplateAsync(MessageTemplate template, long? userId, CancellationToken cancellationToken = default);
     Task SetTemplateStatusAsync(long id, string status, CancellationToken cancellationToken = default);

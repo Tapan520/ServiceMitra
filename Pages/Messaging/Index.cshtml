@@ -12,7 +12,7 @@
     Choose which approved message goes out for each occasion.
     @if (Model.IsPlatformDefault)
     {
-        <strong>You are editing the platform defaults, used for customers that have no shop owner. Shops without their own service template also use the default.</strong>
+        <strong>You are editing the platform defaults, used for customers that have no shop owner. Each shop uses its own templates.</strong>
     }
 </p>
 
@@ -23,6 +23,18 @@
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
     <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (!Model.IsPlatformDefault)
+{
+    if (Model.Account is { IsActive: true })
+    {
+        <div class="alert alert-success">WhatsApp connected: @(Model.Account.VerifiedName) @(Model.Account.DisplayNumber)</div>
+    }
+    else
+    {
+        <div class="alert alert-warning">WhatsApp is not set up for your shop yet. Ask your admin to add it.</div>
+    }
 }
 
 @foreach (var type in new[] { OccasionTypes.Service, OccasionTypes.Birthday, OccasionTypes.Anniversary })

@@ -57,6 +57,9 @@
                         @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
                         {
                             <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-page="/Admin/ShopWhatsApp">Shop WhatsApp</a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-page="/Admin/Templates">WhatsApp Templates</a>
                             </li>
                             <li class="nav-item">

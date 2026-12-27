@@ -78,18 +78,24 @@ public sealed class OccasionWorker : BackgroundService
             return;
         }
 
+        var accounts = scope.ServiceProvider.GetRequiredService<IShopWhatsAppRepository>();
+        var testMode = (await scope.ServiceProvider.GetRequiredService<IAdminPanelRepository>()
+            .GetIntegrationSettingsAsync(cancellationToken)).WhatsAppUseConsoleStub;
         var allCustomers = await customers.GetAllAsync(null, cancellationToken);
 
         foreach (var job in jobs)
         {
             var template = await messaging.GetTemplateAsync(job.TemplateId, cancellationToken);
-            if (template is null || template.Status != TemplateStatuses.Approved)
+            if (template is null || template.OwnerUserId != job.OwnerUserId || template.Status != TemplateStatuses.Approved)
             {
                 _logger.LogWarning("Skipping {Key} for owner {Owner}: the selected template is not approved.", job.Key, job.OwnerUserId);
                 continue;
             }
 
             var shopName = await messaging.GetShopNameAsync(job.OwnerUserId, cancellationToken);
+            // Without its own account a shop's WhatsApp is skipped, unclaimed, so it can still go out later today.
+            var whatsAppReady = job.OwnerUserId == 0 || testMode
+                || await accounts.GetAsync(job.OwnerUserId, cancellationToken) is { IsActive: true };
             var audience = allCustomers.Where(c => (c.OwnerUserId ?? 0) == job.OwnerUserId && job.IsDue(c));
 
             foreach (var customer in audience)
@@ -106,6 +112,7 @@ public sealed class OccasionWorker : BackgroundService
                 foreach (var channel in job.Channels)
                 {
                     if (!HasDestination(customer, channel)
+                        || (channel == "whatsapp" && !whatsAppReady)
                         || !await messaging.TryClaimOccasionAsync(customer.Id, job.Key, today.Year, channel, cancellationToken))
                     {
                         continue;

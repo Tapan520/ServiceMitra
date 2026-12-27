@@ -9,6 +9,7 @@ using ServiceMitra.Models;
 using ServiceMitra.Services;
 using QuestPDF.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using ServiceMitra.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -77,6 +78,15 @@ builder.Services.AddScoped<IScheduledMessageRepository, ScheduledMessageReposito
 builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
 builder.Services.Configure<MessagingOptions>(builder.Configuration.GetSection("Messaging"));
 builder.Services.AddScoped<IMessagingRepository, MessagingRepository>();
+builder.Services.AddScoped<IShopWhatsAppRepository, ShopWhatsAppRepository>();
+builder.Services.AddHttpClient<IMetaWhatsAppClient, MetaWhatsAppClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
+
+// Keys that encrypt shop tokens must survive restarts and redeployments.
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+keysPath = string.IsNullOrWhiteSpace(keysPath) ? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys") : keysPath;
+builder.Services.AddDataProtection()
+    .SetApplicationName("ServiceMitra")
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 builder.Services.AddScoped<ITemplateMessenger, TemplateMessenger>();
 builder.Services.AddScoped<IReminderDispatcher, ReminderDispatcher>();
 builder.Services.AddHttpClient<IWhatsAppSender, WhatsAppCloudSender>();
@@ -400,6 +410,7 @@ app.MapPost("/api/webhooks/whatsapp", async (
     IReminderRepository reminderRepository,
     ICustomerRepository customerRepository,
     IAdminPanelRepository adminPanelRepository,
+    IShopWhatsAppRepository shopAccounts,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
@@ -411,58 +422,65 @@ app.MapPost("/api/webhooks/whatsapp", async (
     var payload = System.Text.Encoding.UTF8.GetString(payloadBytes);
 
     var dbSettings = await adminPanelRepository.GetIntegrationSettingsAsync(cancellationToken);
-    var appSecret = string.IsNullOrWhiteSpace(dbSettings.WhatsAppAppSecret)
+    var platformSecret = string.IsNullOrWhiteSpace(dbSettings.WhatsAppAppSecret)
         ? configuration["WhatsAppCloud:AppSecret"]
         : dbSettings.WhatsAppAppSecret;
 
-    if (string.IsNullOrWhiteSpace(appSecret))
+    // The receiving number says which shop each change belongs to, and which app secret signed it.
+    var changes = SplitWhatsAppChanges(payload);
+    var owners = new Dictionary<string, long>(StringComparer.Ordinal);
+    var secrets = new HashSet<string?>();
+    foreach (var phoneNumberId in changes.Select(x => x.PhoneNumberId).DefaultIfEmpty(string.Empty).Distinct())
     {
-        logger.LogWarning("WhatsApp webhook request rejected because app secret is not configured.");
-        return Results.StatusCode(StatusCodes.Status500InternalServerError);
+        var account = phoneNumberId.Length == 0 ? null : await shopAccounts.GetByPhoneNumberIdAsync(phoneNumberId, cancellationToken);
+        owners[phoneNumberId] = account?.OwnerUserId ?? 0;
+        secrets.Add(string.IsNullOrWhiteSpace(account?.AppSecret) ? platformSecret : account.AppSecret);
     }
 
-    if (!IsWhatsAppSignatureValid(context.Request, payloadBytes, appSecret))
+    // One signature covers the whole payload, so every number in it must share that secret.
+    var appSecret = secrets.Count == 1 ? secrets.Single() : null;
+    if (string.IsNullOrWhiteSpace(appSecret) || !IsWhatsAppSignatureValid(context.Request, payloadBytes, appSecret))
     {
-        logger.LogWarning("WhatsApp webhook request rejected due to invalid signature.");
+        logger.LogWarning("WhatsApp webhook request rejected: missing app secret or invalid signature.");
         return Results.Unauthorized();
     }
 
     logger.LogInformation("WhatsApp webhook payload: {Payload}", payload);
 
-    var statusUpdates = ParseWhatsAppStatusUpdates(payload);
-    var inboundMessages = ParseWhatsAppInboundMessages(payload);
-
     var processed = 0;
     var matched = 0;
+    var inboundReceived = 0;
+    var inboundSaved = 0;
 
-    foreach (var update in statusUpdates)
+    foreach (var (phoneNumberId, changePayload) in changes)
     {
-        processed++;
-        var saved = await reminderRepository.UpdateOutboundStatusByProviderMessageIdAsync(
-            update.ProviderMessageId,
-            update.Status,
-            update.Error,
-            update.StatusUtc,
-            context.RequestAborted);
+        var owner = owners[phoneNumberId];
 
-        if (saved)
+        foreach (var update in ParseWhatsAppStatusUpdates(changePayload))
         {
-            matched++;
+            processed++;
+            if (await reminderRepository.UpdateOutboundStatusByProviderMessageIdAsync(
+                    owner, update.ProviderMessageId, update.Status, update.Error, update.StatusUtc, context.RequestAborted))
+            {
+                matched++;
+            }
+        }
+
+        var inboundMessages = ParseWhatsAppInboundMessages(changePayload);
+        inboundReceived += inboundMessages.Count;
+        inboundSaved += await reminderRepository.SaveInboundWhatsAppMessagesAsync(owner, inboundMessages, changePayload, cancellationToken);
+
+        foreach (var inbound in inboundMessages)
+        {
+            var text = inbound.MessageText?.Trim().ToUpperInvariant();
+            if (text is "STOP" or "UNSUBSCRIBE" && !string.IsNullOrWhiteSpace(inbound.FromNumber))
+            {
+                await customerRepository.OptOutWhatsAppAsync(owner, inbound.FromNumber, cancellationToken);
+            }
         }
     }
 
-    var inboundSaved = await reminderRepository.SaveInboundWhatsAppMessagesAsync(inboundMessages, payload, cancellationToken);
-
-    foreach (var inbound in inboundMessages)
-    {
-        var text = inbound.MessageText?.Trim().ToUpperInvariant();
-        if (text is "STOP" or "UNSUBSCRIBE" && !string.IsNullOrWhiteSpace(inbound.FromNumber))
-        {
-            await customerRepository.OptOutWhatsAppAsync(inbound.FromNumber, cancellationToken);
-        }
-    }
-
-    return Results.Ok(new { received = true, processed, matched, inboundReceived = inboundMessages.Count, inboundSaved });
+    return Results.Ok(new { received = true, processed, matched, inboundReceived, inboundSaved });
 }).AllowAnonymous();
 
 app.MapStaticAssets();
@@ -496,6 +514,33 @@ static long? GetOwnerScopeUserId(System.Security.Claims.ClaimsPrincipal user)
 static bool IsOwnerScopedUser(System.Security.Claims.ClaimsPrincipal user)
 {
     return user.IsInRole(AppRoles.ShopOwner) || user.IsInRole(AppRoles.Customer);
+}
+
+// One entry per change, each re-wrapped as a payload of its own.
+static IReadOnlyList<(string PhoneNumberId, string Payload)> SplitWhatsAppChanges(string payload)
+{
+    var result = new List<(string, string)>();
+    try
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(payload);
+        foreach (var entry in doc.RootElement.GetProperty("entry").EnumerateArray())
+        {
+            foreach (var change in entry.GetProperty("changes").EnumerateArray())
+            {
+                var phoneNumberId = change.TryGetProperty("value", out var value)
+                    && value.TryGetProperty("metadata", out var metadata)
+                    && metadata.TryGetProperty("phone_number_id", out var id)
+                        ? id.GetString() ?? string.Empty
+                        : string.Empty;
+                result.Add((phoneNumberId, $"{{\"entry\":[{{\"changes\":[{change.GetRawText()}]}}]}}"));
+            }
+        }
+    }
+    catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+    {
+    }
+
+    return result;
 }
 
 static IReadOnlyList<WhatsAppStatusUpdate> ParseWhatsAppStatusUpdates(string payload)

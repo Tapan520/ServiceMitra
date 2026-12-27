@@ -187,13 +187,14 @@ WHERE id = @id";
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task<int> OptOutWhatsAppAsync(string fromNumber, CancellationToken cancellationToken = default)
+    public async Task<int> OptOutWhatsAppAsync(long ownerUserId, string fromNumber, CancellationToken cancellationToken = default)
     {
         // Also matches numbers saved without the 91 country code.
         const string sql = @"
 UPDATE customers
 SET whatsapp_opt_out = 1
 WHERE whatsapp_number IS NOT NULL
+  AND COALESCE(owner_user_id, 0) = @owner
   AND @number IN (REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', ''),
                   CONCAT('91', REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', '')));";
 
@@ -201,6 +202,7 @@ WHERE whatsapp_number IS NOT NULL
         await connection.OpenAsync(cancellationToken);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@owner", ownerUserId);
         cmd.Parameters.AddWithValue("@number", fromNumber.Replace(" ", string.Empty).Replace("+", string.Empty));
         return await cmd.ExecuteNonQueryAsync(cancellationToken);
     }

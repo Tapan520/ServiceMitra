@@ -44,14 +44,19 @@
 - Mobile endpoints for customers/invoices/orders/greetings
 - WhatsApp webhook verify + payload receive endpoint
 
-## Template messages and occasions
+## WhatsApp per shop, templates and occasions
 
-1. Get each template approved in Meta WhatsApp Manager (body variables only; header and button variables are not supported).
-2. Admin/SuperAdmin: **WhatsApp Templates** - enter the same name, language and body, then mark it Approved. Four Draft samples are created on first run.
-3. Shop owner: **Message Setup** - pick templates for service reminders, birthdays, anniversaries and festivals.
-4. Customers: add date of birth / anniversary. A customer who replies STOP is opted out of WhatsApp messages.
+Each shop owner sends from their own WhatsApp Cloud API account and uses their own templates.
 
-Occasion times use `Messaging:TimeZone` (default `Asia/Kolkata`). Greetings, Campaigns and bill messages still send free text, which Meta delivers only within 24 hours of the customer's last message.
+1. Admin: create the shop owner and assign the shop (Shops page). An Admin can manage only shops assigned to them.
+2. Admin: **Shop WhatsApp** - enter the Phone number ID, Business Account ID and a permanent token. They are checked with Meta before saving.
+3. Admin: **WhatsApp Templates** - choose the shop, pick a template from its Meta account, set the occasion and variables, save.
+4. Shop owner: **Message Setup** - select templates for service reminders, birthdays, anniversaries and festivals.
+5. Meta app of the shop: webhook `/api/webhooks/whatsapp`, verify token from Admin Settings, subscribe to `messages`. Enter the app secret on Shop WhatsApp if it is not the platform's app.
+
+Tokens are encrypted with keys in `DataProtection:KeysPath` (default `App_Data/keys`). Keep that folder private, back it up and share it between servers; without it tokens must be entered again.
+
+Customers without a shop owner use the platform account in Admin Settings. Customers who reply STOP are opted out. Occasion times use `Messaging:TimeZone`. Greetings, Campaigns and bill messages are still free text, which Meta delivers only within 24 hours of the customer's last message.
 
 ## Prerequisites
 

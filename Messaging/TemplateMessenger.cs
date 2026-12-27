@@ -53,7 +53,7 @@ public sealed class TemplateMessenger : ITemplateMessenger
                 break;
             case "whatsapp":
                 destination = customer.WhatsAppNumber ?? string.Empty;
-                result = await _whatsAppSender.SendTemplateAsync(destination, template.MetaTemplateName, template.LanguageCode, parameters, cancellationToken);
+                result = await _whatsAppSender.SendTemplateAsync(customer.OwnerUserId ?? 0, destination, template.MetaTemplateName, template.LanguageCode, parameters, cancellationToken);
                 break;
             default:
                 destination = string.Empty;

@@ -13,19 +13,23 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
     private readonly ILogger<WhatsAppCloudSender> _logger;
     private readonly IAdminPanelRepository _adminPanelRepository;
 
+    private readonly IShopWhatsAppRepository _shopAccounts;
+
     public WhatsAppCloudSender(
         HttpClient httpClient,
         IOptions<WhatsAppCloudOptions> options,
         ILogger<WhatsAppCloudSender> logger,
-        IAdminPanelRepository adminPanelRepository)
+        IAdminPanelRepository adminPanelRepository,
+        IShopWhatsAppRepository shopAccounts)
     {
+        _shopAccounts = shopAccounts;
         _httpClient = httpClient;
         _options = options.Value;
         _logger = logger;
         _adminPanelRepository = adminPanelRepository;
     }
 
-    public Task<NotificationResult> SendAsync(string to, string message, CancellationToken cancellationToken = default)
+    public Task<NotificationResult> SendAsync(long ownerUserId, string to, string message, CancellationToken cancellationToken = default)
     {
         var payload = new Dictionary<string, object>
         {
@@ -33,10 +37,10 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
             ["text"] = new { preview_url = false, body = message }
         };
 
-        return PostAsync(to, payload, message, cancellationToken);
+        return PostAsync(ownerUserId, to, payload, message, cancellationToken);
     }
 
-    public Task<NotificationResult> SendTemplateAsync(string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
+    public Task<NotificationResult> SendTemplateAsync(long ownerUserId, string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
     {
         var components = bodyParameters.Count == 0
             ? Array.Empty<object>()
@@ -48,10 +52,10 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
             ["template"] = new { name = templateName, language = new { code = languageCode }, components }
         };
 
-        return PostAsync(to, payload, $"template {templateName}: {string.Join(" | ", bodyParameters)}", cancellationToken);
+        return PostAsync(ownerUserId, to, payload, $"template {templateName}: {string.Join(" | ", bodyParameters)}", cancellationToken);
     }
 
-    private async Task<NotificationResult> PostAsync(string to, Dictionary<string, object> payload, string logText, CancellationToken cancellationToken)
+    private async Task<NotificationResult> PostAsync(long ownerUserId, string to, Dictionary<string, object> payload, string logText, CancellationToken cancellationToken)
     {
         var dbSettings = await _adminPanelRepository.GetIntegrationSettingsAsync(cancellationToken);
 
@@ -68,8 +72,21 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
 
         if (useConsoleStub)
         {
-            _logger.LogInformation("[Phase-2 Stub] WhatsApp message to {To}: {Message}", to, logText);
+            _logger.LogInformation("[Phase-2 Stub] WhatsApp message (shop {Owner}) to {To}: {Message}", ownerUserId, to, logText);
             return NotificationResult.Ok(Guid.NewGuid().ToString("N"));
+        }
+
+        // A shop only ever sends from its own number, never from the platform's.
+        if (ownerUserId != 0)
+        {
+            var account = await _shopAccounts.GetAsync(ownerUserId, cancellationToken);
+            if (account is null || !account.IsActive)
+            {
+                return NotificationResult.Fail("WhatsApp is not set up for this shop. Ask your admin.");
+            }
+
+            phoneNumberId = account.PhoneNumberId;
+            accessToken = account.AccessToken;
         }
 
         if (string.IsNullOrWhiteSpace(phoneNumberId) || string.IsNullOrWhiteSpace(accessToken))

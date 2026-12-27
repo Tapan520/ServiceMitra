@@ -47,6 +47,17 @@ public sealed class ReminderDispatcher : IReminderDispatcher
             return await DispatchTemplateAsync(item, setting, cancellationToken);
         }
 
+        // Free text from a shop's number is rejected by Meta, so shops need a template.
+        if (item.OwnerUserId != 0 && string.Equals(item.Channel, "whatsapp", StringComparison.OrdinalIgnoreCase))
+        {
+            return new DispatchResult
+            {
+                Destination = item.WhatsAppNumber ?? string.Empty,
+                MessageBody = message,
+                Error = "No approved service template is selected for this shop."
+            };
+        }
+
         if (string.Equals(item.Channel, "email", StringComparison.OrdinalIgnoreCase))
         {
             var emailDestination = item.Email ?? string.Empty;
@@ -91,7 +102,7 @@ public sealed class ReminderDispatcher : IReminderDispatcher
             };
         }
 
-        var result = await _whatsAppSender.SendAsync(destination, message, cancellationToken);
+        var result = await _whatsAppSender.SendAsync(item.OwnerUserId, destination, message, cancellationToken);
 
         return new DispatchResult
         {
@@ -106,7 +117,7 @@ public sealed class ReminderDispatcher : IReminderDispatcher
     private async Task<DispatchResult> DispatchTemplateAsync(ReminderDueItem item, ShopOccasionSetting setting, CancellationToken cancellationToken)
     {
         var template = await _messagingRepository.GetTemplateAsync(setting.TemplateId, cancellationToken);
-        if (template is null || template.Status != TemplateStatuses.Approved)
+        if (template is null || template.OwnerUserId != item.OwnerUserId || template.Status != TemplateStatuses.Approved)
         {
             return new DispatchResult
             {
@@ -119,6 +130,7 @@ public sealed class ReminderDispatcher : IReminderDispatcher
         var customer = new Customer
         {
             Id = item.CustomerId,
+            OwnerUserId = item.OwnerUserId,
             FullName = item.CustomerName,
             PhoneNumber = item.PhoneNumber,
             WhatsAppNumber = item.WhatsAppNumber,

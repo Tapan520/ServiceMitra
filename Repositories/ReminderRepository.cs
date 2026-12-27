@@ -34,6 +34,17 @@ INNER JOIN customers c ON c.id = rs.customer_id
 INNER JOIN service_invoices i ON i.id = rs.invoice_id
 WHERE rs.status = 'pending'
   AND rs.scheduled_for_utc <= @utcNow
+  AND NOT (
+        rs.channel = 'whatsapp'
+    AND c.owner_user_id IS NOT NULL
+    AND i.next_service_date >= CURDATE()
+    AND (
+          NOT EXISTS (SELECT 1 FROM shop_occasion_settings s
+                      INNER JOIN message_templates t ON t.id = s.template_id AND t.owner_user_id = s.owner_user_id AND t.status = 'Approved'
+                      WHERE s.owner_user_id = c.owner_user_id AND s.occasion_type = 'service' AND s.is_enabled = 1)
+       OR (NOT EXISTS (SELECT 1 FROM shop_whatsapp_accounts a WHERE a.owner_user_id = c.owner_user_id AND a.is_active = 1)
+           AND EXISTS (SELECT 1 FROM system_settings x WHERE x.setting_key = 'WhatsAppUseConsoleStub' AND x.setting_value = 'false'))
+    ))
 ORDER BY rs.id
 LIMIT @batchSize;";
 
@@ -230,7 +241,7 @@ VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status,
         await tx.CommitAsync(cancellationToken);
     }
 
-    public async Task<bool> UpdateOutboundStatusByProviderMessageIdAsync(string providerMessageId, string status, string? error, DateTime? webhookUtc, CancellationToken cancellationToken = default)
+    public async Task<bool> UpdateOutboundStatusByProviderMessageIdAsync(long ownerUserId, string providerMessageId, string status, string? error, DateTime? webhookUtc, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(providerMessageId) || string.IsNullOrWhiteSpace(status))
         {
@@ -252,6 +263,7 @@ SET status = @status,
     read_utc = CASE WHEN @status = 'read' THEN COALESCE(read_utc, @stampUtc) ELSE read_utc END,
     updated_utc = CURRENT_TIMESTAMP
 WHERE provider_message_id = @providerMessageId
+  AND customer_id IN (SELECT id FROM customers WHERE COALESCE(owner_user_id, 0) = @owner)
 ORDER BY id DESC
 LIMIT 1;";
 
@@ -260,13 +272,14 @@ LIMIT 1;";
         cmd.Parameters.AddWithValue("@status", normalizedStatus);
         cmd.Parameters.AddWithValue("@error", string.IsNullOrWhiteSpace(error) ? null : error.Trim());
         cmd.Parameters.AddWithValue("@stampUtc", stampUtc);
+        cmd.Parameters.AddWithValue("@owner", ownerUserId);
         cmd.Parameters.AddWithValue("@providerMessageId", providerMessageId.Trim());
 
         var affected = await cmd.ExecuteNonQueryAsync(cancellationToken);
         return affected > 0;
     }
 
-    public async Task<int> SaveInboundWhatsAppMessagesAsync(IReadOnlyList<InboundWhatsAppMessage> messages, string rawPayload, CancellationToken cancellationToken = default)
+    public async Task<int> SaveInboundWhatsAppMessagesAsync(long ownerUserId, IReadOnlyList<InboundWhatsAppMessage> messages, string rawPayload, CancellationToken cancellationToken = default)
     {
         if (messages.Count == 0)
         {
@@ -285,7 +298,7 @@ LIMIT 1;";
             var normalizedFrom = NormalizePhone(message.FromNumber);
             if (!customerLookup.TryGetValue(normalizedFrom, out var customerId))
             {
-                customerId = await FindCustomerByWhatsAppNumberAsync(connection, tx, normalizedFrom, cancellationToken);
+                customerId = await FindCustomerByWhatsAppNumberAsync(connection, tx, ownerUserId, normalizedFrom, cancellationToken);
                 customerLookup[normalizedFrom] = customerId;
             }
 
@@ -299,7 +312,8 @@ INSERT INTO inbound_whatsapp_messages (
     message_type,
     message_text,
     message_utc,
-    raw_payload)
+    raw_payload,
+    owner_user_id)
 VALUES (
     @providerMessageId,
     @waId,
@@ -309,7 +323,8 @@ VALUES (
     @messageType,
     @messageText,
     @messageUtc,
-    @rawPayload);";
+    @rawPayload,
+    @owner);";
 
             await using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
@@ -323,6 +338,7 @@ VALUES (
             cmd.Parameters.AddWithValue("@messageText", Normalize(message.MessageText));
             cmd.Parameters.AddWithValue("@messageUtc", message.MessageUtc?.ToUniversalTime());
             cmd.Parameters.AddWithValue("@rawPayload", rawPayload);
+            cmd.Parameters.AddWithValue("@owner", ownerUserId);
 
             savedCount += await cmd.ExecuteNonQueryAsync(cancellationToken);
         }
@@ -495,6 +511,7 @@ LIMIT @limit OFFSET @offset;";
     private static async Task<long?> FindCustomerByWhatsAppNumberAsync(
         MySqlConnector.MySqlConnection connection,
         MySqlConnector.MySqlTransaction tx,
+        long ownerUserId,
         string normalizedFrom,
         CancellationToken cancellationToken)
     {
@@ -507,6 +524,7 @@ LIMIT @limit OFFSET @offset;";
 SELECT id
 FROM customers
 WHERE REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', '') = @number
+  AND COALESCE(owner_user_id, 0) = @owner
 ORDER BY id DESC
 LIMIT 1;";
 
@@ -514,6 +532,7 @@ LIMIT 1;";
         customerCmd.Transaction = tx;
         customerCmd.CommandText = customerSql;
         customerCmd.Parameters.AddWithValue("@number", normalizedFrom);
+        customerCmd.Parameters.AddWithValue("@owner", ownerUserId);
 
         var customerIdObj = await customerCmd.ExecuteScalarAsync(cancellationToken);
         return customerIdObj is null ? null : Convert.ToInt64(customerIdObj);

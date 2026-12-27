@@ -8,5 +8,5 @@ public interface ICustomerRepository
     Task<Customer?> GetByIdAsync(long id, long? ownerUserId = null, CancellationToken cancellationToken = default);
     Task<long> CreateAsync(Customer customer, long? ownerUserId = null, CancellationToken cancellationToken = default);
     Task UpdateAsync(Customer customer, long? ownerUserId = null, CancellationToken cancellationToken = default);
-    Task<int> OptOutWhatsAppAsync(string fromNumber, CancellationToken cancellationToken = default);
+    Task<int> OptOutWhatsAppAsync(long ownerUserId, string fromNumber, CancellationToken cancellationToken = default);
 }

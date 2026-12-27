@@ -10,14 +10,18 @@ public sealed class IndexModel : PageModel
 {
     private readonly IMessagingRepository _repository;
 
-    public IndexModel(IMessagingRepository repository)
+    private readonly IShopWhatsAppRepository _accounts;
+
+    public IndexModel(IMessagingRepository repository, IShopWhatsAppRepository accounts)
     {
+        _accounts = accounts;
         _repository = repository;
     }
 
     public IReadOnlyList<MessageTemplate> Templates { get; private set; } = [];
     public IReadOnlyList<ShopOccasionSetting> Settings { get; private set; } = [];
     public IReadOnlyList<SpecialOccasion> Occasions { get; private set; } = [];
+    public ShopWhatsAppAccount? Account { get; private set; }
     public bool IsPlatformDefault => !User.IsInRole(AppRoles.ShopOwner);
 
     [TempData]
@@ -28,7 +32,8 @@ public sealed class IndexModel : PageModel
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Templates = await _repository.GetTemplatesAsync(cancellationToken);
+        Templates = await _repository.GetTemplatesAsync(OwnerId, cancellationToken);
+        Account = IsPlatformDefault ? null : await _accounts.GetAsync(OwnerId, cancellationToken);
         Settings = await _repository.GetSettingsAsync(OwnerId, cancellationToken);
         Occasions = await _repository.GetSpecialOccasionsAsync(OwnerId, cancellationToken);
     }
@@ -122,7 +127,7 @@ public sealed class IndexModel : PageModel
     private async Task<string?> CheckTemplateAsync(long templateId, string occasionType, string? offerText, CancellationToken cancellationToken)
     {
         var template = await _repository.GetTemplateAsync(templateId, cancellationToken);
-        if (template is null || template.Status != TemplateStatuses.Approved || template.OccasionType != occasionType)
+        if (template is null || template.OwnerUserId != OwnerId || template.Status != TemplateStatuses.Approved || template.OccasionType != occasionType)
         {
             return "Select an approved template for this occasion.";
         }

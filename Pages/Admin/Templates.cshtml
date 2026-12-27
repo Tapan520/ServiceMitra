@@ -7,17 +7,49 @@
 }
 
 <h2 class="page-title">WhatsApp Templates</h2>
-<p class="page-subtitle mb-4">Register the templates Meta has approved. Shop owners can select only those marked Approved.</p>
+<p class="page-subtitle mb-4">Each shop has its own templates, checked against its own WhatsApp account. Shop owners can select only those marked Approved.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
     <div class="alert alert-success">@Model.StatusMessage</div>
 }
 
+<form method="get" class="d-flex gap-2 mb-3">
+    <select name="shop" class="form-select" aria-label="Shop">
+        <option value="0">Platform (customers without a shop)</option>
+        @foreach (var s in Model.Shops)
+        {
+            <option value="@s.OwnerUserId" selected="@(s.OwnerUserId == Model.Shop)">@s.Name</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-outline-primary">Show</button>
+</form>
+
+@if (Model.MetaError is not null)
+{
+    <div class="alert alert-warning">@Model.MetaError</div>
+}
+
+@if (Model.MetaTemplates.Count > 0)
+{
+    <div class="card sr-card mb-4">
+        <div class="card-header">Templates in this shop's Meta account</div>
+        <div class="card-body">
+            @foreach (var m in Model.MetaTemplates)
+            {
+                <div class="d-flex justify-content-between gap-2 mb-2">
+                    <span><strong>@m.Name</strong> (@m.Language, @m.Status): @m.Body</span>
+                    <a class="btn btn-sm btn-outline-secondary" asp-page="/Admin/Templates" asp-route-shop="@Model.Shop" asp-route-metaName="@m.Name" asp-route-language="@m.Language">Use</a>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 <div class="card sr-card mb-4">
     <div class="card-header">@(Model.Input.Id == 0 ? "Add Template" : "Edit Template")</div>
     <div class="card-body">
-        <form method="post" asp-page-handler="Save">
+        <form method="post" asp-page-handler="Save" asp-route-shop="@Model.Shop">
             <div asp-validation-summary="All" class="text-danger"></div>
             <input asp-for="Input.Id" type="hidden" />
             <div class="row g-3">
@@ -74,11 +106,19 @@
             </div>
             <div class="mt-3 actions-stack">
                 <button type="submit" class="btn btn-primary">Save Template</button>
-                <a asp-page="/Admin/Templates" class="btn btn-outline-secondary">Clear</a>
+                <a asp-page="/Admin/Templates" asp-route-shop="@Model.Shop" class="btn btn-outline-secondary">Clear</a>
             </div>
         </form>
     </div>
 </div>
+
+@if (Model.Shop != 0)
+{
+    <div class="form-text mb-2">For shops, body, category and approval are read from Meta when you save.</div>
+    <form method="post" asp-page-handler="Sync" asp-route-shop="@Model.Shop" class="mb-3">
+        <button type="submit" class="btn btn-outline-primary">Re-check all with Meta</button>
+    </form>
+}
 
 <div class="table-wrap">
     <div class="table-responsive">
@@ -98,8 +138,8 @@
                     <td>@t.Status</td>
                     <td>
                         <div class="d-flex gap-2">
-                            <a asp-page="/Admin/Templates" asp-route-id="@t.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
-                            <form method="post" asp-page-handler="Status">
+                            <a asp-page="/Admin/Templates" asp-route-shop="@Model.Shop" asp-route-id="@t.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <form method="post" asp-page-handler="Status" asp-route-shop="@Model.Shop">
                                 <input type="hidden" name="id" value="@t.Id" />
                                 <input type="hidden" name="status" value="@next" />
                                 <button type="submit" class="btn btn-sm btn-outline-primary">@(next == TemplateStatuses.Approved ? "Mark Approved" : "Disable")</button>

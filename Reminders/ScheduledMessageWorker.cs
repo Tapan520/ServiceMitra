@@ -45,6 +45,7 @@ public sealed class ScheduledMessageWorker : BackgroundService
             var customer = new Customer
             {
                 Id = item.CustomerId,
+                OwnerUserId = item.OwnerUserId,
                 FullName = item.CustomerName,
                 PhoneNumber = item.PhoneNumber,
                 WhatsAppNumber = item.WhatsAppNumber,

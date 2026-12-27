@@ -7,7 +7,7 @@ namespace ServiceMitra.Repositories;
 public sealed class MessagingRepository : IMessagingRepository
 {
     private const string TemplateColumns =
-        "id, display_name, occasion_type, meta_template_name, language_code, category, body_text, variables, email_subject, status";
+        "id, owner_user_id, display_name, occasion_type, meta_template_name, language_code, category, body_text, variables, email_subject, status";
 
     private const string SettingColumns =
         "owner_user_id, occasion_type, template_id, send_whatsapp, send_sms, send_email, send_time, offer_text, is_enabled";
@@ -19,8 +19,9 @@ public sealed class MessagingRepository : IMessagingRepository
         _connectionFactory = connectionFactory;
     }
 
-    public Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
-        QueryAsync($"SELECT {TemplateColumns} FROM message_templates ORDER BY occasion_type, display_name;", MapTemplate, cancellationToken);
+    public Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(long ownerUserId, CancellationToken cancellationToken = default) =>
+        QueryAsync($"SELECT {TemplateColumns} FROM message_templates WHERE owner_user_id = @owner ORDER BY occasion_type, display_name;",
+            MapTemplate, cancellationToken, ("@owner", ownerUserId));
 
     public async Task<MessageTemplate?> GetTemplateAsync(long id, CancellationToken cancellationToken = default)
     {
@@ -31,8 +32,8 @@ public sealed class MessagingRepository : IMessagingRepository
     public async Task SaveTemplateAsync(MessageTemplate template, long? userId, CancellationToken cancellationToken = default)
     {
         var sql = template.Id == 0
-            ? @"INSERT INTO message_templates (display_name, occasion_type, meta_template_name, language_code, category, body_text, variables, email_subject, status, created_by_user_id)
-VALUES (@name, @occasion, @meta, @language, @category, @body, @variables, @subject, @status, @userId);"
+            ? @"INSERT INTO message_templates (owner_user_id, display_name, occasion_type, meta_template_name, language_code, category, body_text, variables, email_subject, status, created_by_user_id)
+VALUES (@owner, @name, @occasion, @meta, @language, @category, @body, @variables, @subject, @status, @userId);"
             : @"UPDATE message_templates
 SET display_name = @name, occasion_type = @occasion, meta_template_name = @meta, language_code = @language,
     category = @category, body_text = @body, variables = @variables, email_subject = @subject, status = @status
@@ -40,6 +41,7 @@ WHERE id = @id;";
 
         await ExecuteAsync(sql, cancellationToken,
             ("@id", template.Id),
+            ("@owner", template.OwnerUserId),
             ("@name", template.DisplayName),
             ("@occasion", template.OccasionType),
             ("@meta", template.MetaTemplateName),
@@ -63,11 +65,11 @@ WHERE id = @id;";
 
     public async Task<ShopOccasionSetting?> GetServiceSettingAsync(long ownerUserId, CancellationToken cancellationToken = default)
     {
-        // The shop's own choice wins; otherwise the platform default (owner 0).
+        // Only the shop's own template can be sent from the shop's WhatsApp account.
         var rows = await QueryAsync(
             $@"SELECT {SettingColumns} FROM shop_occasion_settings
-WHERE occasion_type = 'service' AND is_enabled = 1 AND owner_user_id IN (@owner, 0)
-ORDER BY owner_user_id DESC LIMIT 1;",
+WHERE occasion_type = 'service' AND is_enabled = 1 AND owner_user_id = @owner
+  AND template_id IN (SELECT id FROM message_templates WHERE owner_user_id = @owner);",
             MapSetting, cancellationToken, ("@owner", ownerUserId));
         return rows.FirstOrDefault();
     }
@@ -169,6 +171,7 @@ VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @e
     private static MessageTemplate MapTemplate(MySqlDataReader r) => new()
     {
         Id = r.GetInt64("id"),
+        OwnerUserId = r.GetInt64("owner_user_id"),
         DisplayName = r.GetString("display_name"),
         OccasionType = r.GetString("occasion_type"),
         MetaTemplateName = r.GetString("meta_template_name"),

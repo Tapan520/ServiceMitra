@@ -22,6 +22,8 @@ public static class TemplateStatuses
 public sealed class MessageTemplate
 {
     public long Id { get; set; }
+    /// <summary>Shop owner whose WhatsApp account holds the template; 0 is the platform.</summary>
+    public long OwnerUserId { get; set; }
     public string DisplayName { get; set; } = string.Empty;
     public string OccasionType { get; set; } = OccasionTypes.Service;
     /// <summary>Template name exactly as registered in Meta WhatsApp Manager.</summary>

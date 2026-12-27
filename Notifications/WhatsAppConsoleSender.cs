@@ -9,7 +9,7 @@ public sealed class WhatsAppConsoleSender : IWhatsAppSender
         _logger = logger;
     }
 
-    public Task<NotificationResult> SendAsync(string to, string message, CancellationToken cancellationToken = default)
+    public Task<NotificationResult> SendAsync(long ownerUserId, string to, string message, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(to))
         {
@@ -20,8 +20,8 @@ public sealed class WhatsAppConsoleSender : IWhatsAppSender
         return Task.FromResult(NotificationResult.Ok(Guid.NewGuid().ToString("N")));
     }
 
-    public Task<NotificationResult> SendTemplateAsync(string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
+    public Task<NotificationResult> SendTemplateAsync(long ownerUserId, string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
     {
-        return SendAsync(to, $"template {templateName} ({languageCode}): {string.Join(" | ", bodyParameters)}", cancellationToken);
+        return SendAsync(ownerUserId, to, $"template {templateName} ({languageCode}): {string.Join(" | ", bodyParameters)}", cancellationToken);
     }
 }

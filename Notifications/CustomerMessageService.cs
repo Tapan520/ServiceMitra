@@ -30,7 +30,7 @@ public sealed class CustomerMessageService : ICustomerMessageService
         {
             "email" => _emailSender.SendAsync(customer.Email ?? string.Empty, subject, message, cancellationToken),
             "sms" => _smsSender.SendAsync(customer.PhoneNumber ?? string.Empty, message, cancellationToken),
-            _ => _whatsAppSender.SendAsync(customer.WhatsAppNumber ?? string.Empty, message, cancellationToken)
+            _ => _whatsAppSender.SendAsync(customer.OwnerUserId ?? 0, customer.WhatsAppNumber ?? string.Empty, message, cancellationToken)
         };
     }
 }

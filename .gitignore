@@ -6,3 +6,6 @@ obj/
 *.log
 appsettings.Development.json
 appsettings.json
+
+# Encryption keys for shop WhatsApp tokens
+App_Data/
