@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ServiceMitra.Models;
-using ServiceMitra.Notifications;
+using ServiceMitra.Messaging;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
 
@@ -14,13 +14,13 @@ public sealed class IndexModel : PageModel
     private const int DefaultPageSize = 10;
     private readonly ICustomerRepository _customerRepository;
     private readonly IInvoiceRepository _invoiceRepository;
-    private readonly ICustomerMessageService _messageService;
+    private readonly IBillSender _billSender;
 
-    public IndexModel(ICustomerRepository customerRepository, IInvoiceRepository invoiceRepository, ICustomerMessageService messageService)
+    public IndexModel(ICustomerRepository customerRepository, IInvoiceRepository invoiceRepository, IBillSender billSender)
     {
         _customerRepository = customerRepository;
         _invoiceRepository = invoiceRepository;
-        _messageService = messageService;
+        _billSender = billSender;
     }
 
     public IReadOnlyList<InvoiceListItem> Invoices { get; private set; } = [];
@@ -104,21 +104,18 @@ public sealed class IndexModel : PageModel
             return Page();
         }
 
+        var billStatus = string.Empty;
         if (Input.SendBillNow)
         {
             var customer = await _customerRepository.GetByIdAsync(Input.CustomerId, CurrentOwnerUserId, cancellationToken);
             if (customer is not null)
             {
-                var subject = "Service Bill";
-                var message = string.IsNullOrWhiteSpace(Input.BillMessage)
-                    ? BuildBillMessage(customer.FullName, Input.BillNumber, Input.Amount, Input.ServiceDate)
-                    : Input.BillMessage.Trim();
-
-                await _messageService.SendAsync(customer, Input.BillChannel, subject, message, cancellationToken);
+                var result = await _billSender.SendAsync(customer, Input.BillChannel, Input.BillNumber, Input.Amount, Input.ServiceDate, Input.BillMessage, cancellationToken);
+                billStatus = result.Success ? " Bill sent." : $" Bill NOT sent: {result.Error}";
             }
         }
 
-        StatusMessage = $"Invoice #{invoiceId} saved and reminder scheduled.";
+        StatusMessage = $"Invoice #{invoiceId} saved{(Input.NextServiceDate.HasValue ? " and reminder scheduled" : string.Empty)}.{billStatus}";
         return RedirectToPage();
     }
 
@@ -157,12 +154,6 @@ public sealed class IndexModel : PageModel
             var raw = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             return long.TryParse(raw, out var value) ? value : null;
         }
-    }
-
-    private static string BuildBillMessage(string customerName, string? billNumber, decimal amount, DateTime serviceDate)
-    {
-        var billText = string.IsNullOrWhiteSpace(billNumber) ? "N/A" : billNumber.Trim();
-        return $"Hi {customerName}, your service bill is generated. Bill No: {billText}, Amount: {amount:0.00}, Service Date: {serviceDate:dd MMM yyyy}. Thank you.";
     }
 
     public sealed class InvoiceInput

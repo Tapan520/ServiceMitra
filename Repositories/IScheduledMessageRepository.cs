@@ -9,6 +9,8 @@ public interface IScheduledMessageRepository
         string channel,
         string? subject,
         string messageBody,
+        long templateId,
+        string? offerText,
         string frequency,
         DateTime startRunUtc,
         DateTime? endUtc,

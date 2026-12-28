@@ -11,7 +11,11 @@ public interface IMessagingRepository
 
     Task<IReadOnlyList<ShopOccasionSetting>> GetSettingsAsync(long ownerUserId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ShopOccasionSetting>> GetEnabledOccasionSettingsAsync(CancellationToken cancellationToken = default);
-    Task<ShopOccasionSetting?> GetServiceSettingAsync(long ownerUserId, CancellationToken cancellationToken = default);
+    /// <summary>The shop's chosen template for "service" or "bill".</summary>
+    Task<ShopOccasionSetting?> GetShopSettingAsync(long ownerUserId, string occasionType, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds a sent or failed message to the message log, so delivery status can be tracked.</summary>
+    Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default);
     Task SaveSettingAsync(ShopOccasionSetting setting, CancellationToken cancellationToken = default);
     Task DeleteSettingAsync(long ownerUserId, string occasionType, CancellationToken cancellationToken = default);
 

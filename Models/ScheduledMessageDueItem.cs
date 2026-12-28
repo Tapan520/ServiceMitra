@@ -4,6 +4,9 @@ public sealed class ScheduledMessageDueItem
 {
     public long Id { get; set; }
     public long OwnerUserId { get; set; }
+    public long? TemplateId { get; set; }
+    public string? OfferText { get; set; }
+    public string? ServiceType { get; set; }
     public long CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }

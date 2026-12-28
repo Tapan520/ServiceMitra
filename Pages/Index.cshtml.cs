@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ServiceMitra.Messaging;
 using ServiceMitra.Models;
 using ServiceMitra.Repositories;
+using ServiceMitra.Security;
 
 namespace ServiceMitra.Pages;
 
@@ -15,6 +17,10 @@ public class IndexModel : PageModel
         _dashboardRepository = dashboardRepository;
     }
 
+    // Shop owners see only their own figures.
+    private long? OwnerScope =>
+        User.IsInRole(AppRoles.ShopOwner) || User.IsInRole(AppRoles.Customer) ? User.UserId() ?? 0 : null;
+
     public DashboardSummary Summary { get; private set; } = new();
 
     public int ReminderTotal => Summary.PendingReminders + Summary.SentReminders + Summary.FailedReminders;
@@ -26,7 +32,7 @@ public class IndexModel : PageModel
     {
         try
         {
-            Summary = await _dashboardRepository.GetSummaryAsync(cancellationToken);
+            Summary = await _dashboardRepository.GetSummaryAsync(OwnerScope, cancellationToken);
         }
         catch (Exception ex)
         {

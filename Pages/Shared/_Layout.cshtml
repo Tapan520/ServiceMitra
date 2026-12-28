@@ -1,3 +1,6 @@
+@{
+    var isAdmin = User.IsInRole("SuperAdmin") || User.IsInRole("Admin");
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,57 +30,36 @@
                 </button>
                 <div class="navbar-collapse collapse justify-content-xl-between">
                     <ul class="navbar-nav flex-grow-1 gap-lg-1">
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("ShopOwner") || User.IsInRole("Customer"))
+                        <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Index">Home</a></li>
+                        @if (isAdmin)
                         {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Customers/Index">Customers</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Invoices/Index">Invoices</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Orders/Index">Orders 1-7</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Greetings/Index">Greetings</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Campaigns/Index">Campaigns</a>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/Shops">Shops</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/ShopWhatsApp">Shop WhatsApp</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/Templates">Templates</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/Users">Users</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/WebhookLogs">Message Log</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Admin/Settings">Settings</a></li>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Shop Data</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-area="" asp-page="/Customers/Index">Customers</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-page="/Invoices/Index">Bills &amp; Reminders</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-page="/Send/Index">Send Messages</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-page="/Messaging/Index">Auto Messages</a></li>
+                                    <li><a class="dropdown-item" asp-area="" asp-page="/Orders/Index">Service Orders</a></li>
+                                </ul>
                             </li>
                         }
-                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin") || User.IsInRole("ShopOwner"))
+                        else if (User.Identity?.IsAuthenticated == true)
                         {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Messaging/Index">Message Setup</a>
-                            </li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Customers/Index">Customers</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Invoices/Index">Bills &amp; Reminders</a></li>
+                            @if (User.IsInRole("ShopOwner"))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Send/Index">Send Messages</a></li>
+                                <li class="nav-item"><a class="nav-link" asp-area="" asp-page="/Messaging/Index">Auto Messages</a></li>
+                            }
                         }
-                        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/ShopWhatsApp">Shop WhatsApp</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/Templates">WhatsApp Templates</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/Users">User Accounts</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/Shops">Shops</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/WebhookLogs">Webhook Logs</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-page="/Admin/Settings">Admin Settings</a>
-                            </li>
-                        }
-                        <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
                     </ul>
                     <div class="d-flex align-items-center gap-2 ms-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
@@ -93,7 +75,7 @@
                             <a asp-page="/Account/Register" class="btn btn-sm btn-light">Register</a>
                         }
                         <button id="themeToggle" type="button" class="btn btn-sm btn-outline-light" aria-label="Toggle dark mode">
-                            <span aria-hidden="true">??</span>
+                            <span aria-hidden="true">&#127769;</span>
                         </button>
                     </div>
                 </div>
@@ -106,12 +88,27 @@
         </main>
     </div>
 
-    <nav class="sr-mobile-bottom-nav d-md-none" aria-label="Mobile bottom navigation">
-        <a asp-page="/Index" class="sr-mobile-nav-link">Home</a>
-        <a asp-page="/Customers/Index" class="sr-mobile-nav-link">Customers</a>
-        <a asp-page="/Invoices/Index" class="sr-mobile-nav-link">Invoices</a>
-        <a asp-page="/Orders/Index" class="sr-mobile-nav-link">Orders</a>
-    </nav>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <nav class="sr-mobile-bottom-nav d-md-none" aria-label="Mobile bottom navigation">
+            <a asp-page="/Index" class="sr-mobile-nav-link">Home</a>
+            @if (isAdmin)
+            {
+                <a asp-page="/Admin/Shops" class="sr-mobile-nav-link">Shops</a>
+                <a asp-page="/Admin/ShopWhatsApp" class="sr-mobile-nav-link">WhatsApp</a>
+                <a asp-page="/Admin/Templates" class="sr-mobile-nav-link">Templates</a>
+            }
+            else
+            {
+                <a asp-page="/Customers/Index" class="sr-mobile-nav-link">Customers</a>
+                <a asp-page="/Invoices/Index" class="sr-mobile-nav-link">Bills</a>
+                @if (User.IsInRole("ShopOwner"))
+                {
+                    <a asp-page="/Send/Index" class="sr-mobile-nav-link">Send</a>
+                }
+            }
+        </nav>
+    }
 
     <footer class="footer text-muted sr-footer">
         <div class="container">

@@ -6,7 +6,7 @@ namespace ServiceMitra.Messaging;
 public static partial class TemplateRenderer
 {
     public static readonly string[] Tokens =
-        ["customer_name", "shop_name", "service_type", "next_service_date", "occasion_name", "offer"];
+        ["customer_name", "shop_name", "service_type", "next_service_date", "occasion_name", "offer", "bill_number", "amount"];
 
     [GeneratedRegex(@"\{\{(\d+)\}\}")]
     private static partial Regex Placeholder();
@@ -36,6 +36,11 @@ public static partial class TemplateRenderer
         if (template.OccasionType != OccasionTypes.Service && variables.Contains("next_service_date"))
         {
             errors.Add("next_service_date can be used only in service templates.");
+        }
+
+        if (template.OccasionType != OccasionTypes.Bill && (variables.Contains("bill_number") || variables.Contains("amount")))
+        {
+            errors.Add("bill_number and amount can be used only in bill templates.");
         }
 
         var numbers = Placeholder().Matches(template.BodyText)

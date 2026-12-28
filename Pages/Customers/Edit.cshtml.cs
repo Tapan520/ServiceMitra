@@ -35,6 +35,7 @@ public sealed class EditModel : PageModel
             WhatsAppNumber = customer.WhatsAppNumber,
             Email = customer.Email,
             ServiceType = customer.ServiceType,
+            Interests = customer.Interests,
             DateOfBirth = customer.DateOfBirth,
             AnniversaryDate = customer.AnniversaryDate,
             WhatsAppOptOut = customer.WhatsAppOptOut
@@ -63,6 +64,7 @@ public sealed class EditModel : PageModel
             WhatsAppNumber = Normalize(Input.WhatsAppNumber),
             Email = Normalize(Input.Email),
             ServiceType = Normalize(Input.ServiceType),
+            Interests = Normalize(Input.Interests),
             DateOfBirth = Input.DateOfBirth,
             AnniversaryDate = Input.AnniversaryDate,
             WhatsAppOptOut = Input.WhatsAppOptOut
@@ -114,6 +116,10 @@ public sealed class EditModel : PageModel
         [StringLength(80)]
         [Display(Name = "Service Type")]
         public string? ServiceType { get; set; }
+
+        [StringLength(300)]
+        [Display(Name = "Interests")]
+        public string? Interests { get; set; }
 
         [DataType(DataType.Date)]
         [Display(Name = "Date of Birth")]

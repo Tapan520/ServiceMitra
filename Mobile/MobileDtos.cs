@@ -8,6 +8,7 @@ public sealed class MobileCustomerDto
     public string? WhatsAppNumber { get; set; }
     public string? Email { get; set; }
     public string? ServiceType { get; set; }
+    public string? Interests { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public DateTime? AnniversaryDate { get; set; }
 }
@@ -19,6 +20,7 @@ public sealed class CreateMobileCustomerRequest
     public string? WhatsAppNumber { get; set; }
     public string? Email { get; set; }
     public string? ServiceType { get; set; }
+    public string? Interests { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public DateTime? AnniversaryDate { get; set; }
 }

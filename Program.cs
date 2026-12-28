@@ -28,8 +28,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder("/Customers", "OperatorAccess");
     options.Conventions.AuthorizeFolder("/Invoices", "OperatorAccess");
     options.Conventions.AuthorizeFolder("/Orders", "AdminOrSuperAdmin");
-    options.Conventions.AuthorizeFolder("/Greetings", "OperatorAccess");
-    options.Conventions.AuthorizeFolder("/Campaigns", "OperatorAccess");
+    options.Conventions.AuthorizeFolder("/Send", "ShopMessaging");
     options.Conventions.AuthorizeFolder("/Admin", "AdminOrSuperAdmin");
     options.Conventions.AuthorizeFolder("/Messaging", "ShopMessaging");
 });
@@ -88,6 +87,7 @@ builder.Services.AddDataProtection()
     .SetApplicationName("ServiceMitra")
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 builder.Services.AddScoped<ITemplateMessenger, TemplateMessenger>();
+builder.Services.AddScoped<IBillSender, BillSender>();
 builder.Services.AddScoped<IReminderDispatcher, ReminderDispatcher>();
 builder.Services.AddHttpClient<IWhatsAppSender, WhatsAppCloudSender>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
@@ -148,6 +148,7 @@ app.MapGet("/api/mobile/customers", async (System.Security.Claims.ClaimsPrincipa
         WhatsAppNumber = x.WhatsAppNumber,
         Email = x.Email,
         ServiceType = x.ServiceType,
+        Interests = x.Interests,
         DateOfBirth = x.DateOfBirth,
         AnniversaryDate = x.AnniversaryDate
     });
@@ -169,6 +170,7 @@ app.MapPost("/api/mobile/customers", async (System.Security.Claims.ClaimsPrincip
         WhatsAppNumber = Normalize(request.WhatsAppNumber),
         Email = Normalize(request.Email),
         ServiceType = Normalize(request.ServiceType),
+        Interests = Normalize(request.Interests),
         DateOfBirth = request.DateOfBirth,
         AnniversaryDate = request.AnniversaryDate
     };
@@ -202,7 +204,7 @@ app.MapPost("/api/mobile/invoices", async (
     CreateMobileInvoiceRequest request,
     IInvoiceRepository repository,
     ICustomerRepository customerRepository,
-    ICustomerMessageService messageService,
+    IBillSender billSender,
     CancellationToken cancellationToken) =>
 {
     if (request.CustomerId <= 0)
@@ -268,12 +270,7 @@ app.MapPost("/api/mobile/invoices", async (
         var customer = await customerRepository.GetByIdAsync(request.CustomerId, ownerUserId, cancellationToken);
         if (customer is not null)
         {
-            var billSubject = "Service Bill";
-            var billMessage = string.IsNullOrWhiteSpace(request.BillMessage)
-                ? BuildBillMessage(customer.FullName, request.BillNumber, request.Amount, request.ServiceDate)
-                : request.BillMessage.Trim();
-
-            await messageService.SendAsync(customer, billChannel, billSubject, billMessage, cancellationToken);
+            await billSender.SendAsync(customer, billChannel, request.BillNumber, request.Amount, request.ServiceDate, request.BillMessage, cancellationToken);
         }
     }
 
@@ -492,12 +489,6 @@ app.Run();
 static string? Normalize(string? value)
 {
     return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-}
-
-static string BuildBillMessage(string customerName, string? billNumber, decimal amount, DateTime serviceDate)
-{
-    var billText = string.IsNullOrWhiteSpace(billNumber) ? "N/A" : billNumber.Trim();
-    return $"Hi {customerName}, your service bill is generated. Bill No: {billText}, Amount: {amount:0.00}, Service Date: {serviceDate:dd MMM yyyy}. Thank you.";
 }
 
 static long? GetOwnerScopeUserId(System.Security.Claims.ClaimsPrincipal user)

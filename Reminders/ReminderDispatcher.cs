@@ -41,7 +41,7 @@ public sealed class ReminderDispatcher : IReminderDispatcher
             };
         }
 
-        var setting = await _messagingRepository.GetServiceSettingAsync(item.OwnerUserId, cancellationToken);
+        var setting = await _messagingRepository.GetShopSettingAsync(item.OwnerUserId, OccasionTypes.Service, cancellationToken);
         if (setting is not null)
         {
             return await DispatchTemplateAsync(item, setting, cancellationToken);

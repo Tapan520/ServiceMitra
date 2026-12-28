@@ -17,6 +17,8 @@ public sealed class ScheduledMessageRepository : IScheduledMessageRepository
         string channel,
         string? subject,
         string messageBody,
+        long templateId,
+        string? offerText,
         string frequency,
         DateTime startRunUtc,
         DateTime? endUtc,
@@ -35,13 +37,15 @@ public sealed class ScheduledMessageRepository : IScheduledMessageRepository
 
         var sql = @"
 INSERT INTO scheduled_messages
-(customer_id, title, channel, subject, message_body, frequency, next_run_utc, end_utc, is_active)
+(customer_id, title, channel, subject, message_body, template_id, offer_text, frequency, next_run_utc, end_utc, is_active)
 SELECT
     c.id,
     @title,
     @channel,
     @subject,
     @messageBody,
+    @templateId,
+    @offerText,
     @frequency,
     @nextRunUtc,
     @endUtc,
@@ -68,6 +72,8 @@ WHERE c.id = @customerId";
             cmd.Parameters.AddWithValue("@channel", channel);
             cmd.Parameters.AddWithValue("@subject", subject);
             cmd.Parameters.AddWithValue("@messageBody", messageBody);
+            cmd.Parameters.AddWithValue("@templateId", templateId);
+            cmd.Parameters.AddWithValue("@offerText", offerText);
             cmd.Parameters.AddWithValue("@frequency", frequency);
             cmd.Parameters.AddWithValue("@nextRunUtc", startRunUtc);
             cmd.Parameters.AddWithValue("@endUtc", endUtc);
@@ -157,6 +163,9 @@ SELECT s.id,
        s.channel,
        s.subject,
        s.message_body,
+       s.template_id,
+       s.offer_text,
+       c.service_type,
        s.frequency,
        s.next_run_utc,
        s.end_utc
@@ -200,6 +209,9 @@ LIMIT @batchSize;";
                 Channel = reader.GetString("channel"),
                 Subject = reader.IsDBNull(subjectOrdinal) ? null : reader.GetString(subjectOrdinal),
                 MessageBody = reader.GetString("message_body"),
+                TemplateId = reader.IsDBNull(reader.GetOrdinal("template_id")) ? null : reader.GetInt64("template_id"),
+                OfferText = reader.IsDBNull(reader.GetOrdinal("offer_text")) ? null : reader.GetString("offer_text"),
+                ServiceType = reader.IsDBNull(reader.GetOrdinal("service_type")) ? null : reader.GetString("service_type"),
                 Frequency = reader.GetString("frequency"),
                 NextRunUtc = reader.GetDateTime("next_run_utc"),
                 EndUtc = reader.IsDBNull(endUtcOrdinal) ? null : reader.GetDateTime(endUtcOrdinal)
@@ -243,6 +255,7 @@ WHERE id = @id";
         var sql = @"
 UPDATE scheduled_messages
 SET is_active = 1,
+    attempts = 0,
     next_run_utc = IF(next_run_utc < UTC_TIMESTAMP(), UTC_TIMESTAMP(), next_run_utc)
 WHERE id = @id";
 
@@ -339,7 +352,8 @@ UPDATE scheduled_messages
 SET next_run_utc = @nextRunUtc,
     last_sent_utc = UTC_TIMESTAMP(),
     is_active = @isActive,
-    last_error = NULL
+    last_error = NULL,
+    attempts = 0
 WHERE id = @id;";
 
         await using (var updateCmd = connection.CreateCommand())
@@ -385,7 +399,9 @@ VALUES
         const string updateSql = @"
 UPDATE scheduled_messages
 SET next_run_utc = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE),
-    last_error = @error
+    last_error = @error,
+    attempts = attempts + 1,
+    is_active = IF(attempts >= 3, 0, is_active)
 WHERE id = @id;";
 
         await using (var updateCmd = connection.CreateCommand())
@@ -427,6 +443,7 @@ VALUES
         {
             "daily" => item.NextRunUtc.AddDays(1),
             "weekly" => item.NextRunUtc.AddDays(7),
+            "monthly" => item.NextRunUtc.AddMonths(1),
             _ => null
         };
 

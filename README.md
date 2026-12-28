@@ -24,7 +24,7 @@
 - `Models/` - domain and DTO models
 - `Notifications/` - WhatsApp/Email/SMS senders and message service
 - `Reminders/` - reminder dispatch + background worker
-- `Pages/` - Razor Pages UI (Customers, Invoices, Orders, Greetings)
+- `Pages/` - Razor Pages UI (Customers, Bills, Send, Auto Messages, Admin, Orders)
 - `Mobile/` - request/response DTOs for mobile APIs
 - `Services/` - PDF export services
 - `docs/` - detailed technical docs
@@ -51,12 +51,12 @@ Each shop owner sends from their own WhatsApp Cloud API account and uses their o
 1. Admin: create the shop owner and assign the shop (Shops page). An Admin can manage only shops assigned to them.
 2. Admin: **Shop WhatsApp** - enter the Phone number ID, Business Account ID and a permanent token. They are checked with Meta before saving.
 3. Admin: **WhatsApp Templates** - choose the shop, pick a template from its Meta account, set the occasion and variables, save.
-4. Shop owner: **Message Setup** - select templates for service reminders, birthdays, anniversaries and festivals.
+4. Shop owner: **Auto Messages** - select templates for service reminders, bills, birthdays, anniversaries and festivals. **Send Messages** - send or schedule offers and greetings to all customers, one interest, or selected customers.
 5. Meta app of the shop: webhook `/api/webhooks/whatsapp`, verify token from Admin Settings, subscribe to `messages`. Enter the app secret on Shop WhatsApp if it is not the platform's app.
 
 Tokens are encrypted with keys in `DataProtection:KeysPath` (default `App_Data/keys`). Keep that folder private, back it up and share it between servers; without it tokens must be entered again.
 
-Customers without a shop owner use the platform account in Admin Settings. Customers who reply STOP are opted out. Occasion times use `Messaging:TimeZone`. Greetings, Campaigns and bill messages are still free text, which Meta delivers only within 24 hours of the customer's last message.
+Customers without a shop owner use the platform account in Admin Settings. Customers who reply STOP are opted out. Occasion times use `Messaging:TimeZone`. The mobile greeting API still sends free text, which Meta delivers only within 24 hours of the customer's last message.
 
 ## Prerequisites
 

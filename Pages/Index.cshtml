@@ -5,8 +5,8 @@
 }
 
 <div class="py-4">
-    <h1 class="display-6 page-title">ServiceMitra - Phase 3</h1>
-    <p class="lead page-subtitle">Manage customers, invoices, greetings, and end-to-end service orders with Stage 1 to 7 workflow.</p>
+    <h1 class="display-6 page-title">Dashboard</h1>
+    <p class="lead page-subtitle">Your customers, bills and reminders at a glance.</p>
 
     <div class="row g-3 mb-4">
         <div class="col-6 col-lg-3">
@@ -18,7 +18,7 @@
         </div>
         <div class="col-6 col-lg-3">
             <div class="sr-stat-card">
-                <div class="sr-stat-label">Invoices</div>
+                <div class="sr-stat-label">Bills</div>
                 <div class="sr-stat-value">@Model.Summary.TotalInvoices</div>
                 <span class="badge text-bg-info">Billed</span>
             </div>
@@ -58,8 +58,20 @@
     </div>
 
     <div class="actions-stack">
-        <a asp-page="/Customers/Index" class="btn btn-primary">Customers</a>
-        <a asp-page="/Invoices/Index" class="btn btn-outline-primary">Invoices & Reminders</a>
-        <a asp-page="/Orders/Index" class="btn btn-outline-primary">Orders 1-7</a>
+        @if (User.IsInRole("SuperAdmin") || User.IsInRole("Admin"))
+        {
+            <a asp-page="/Admin/Shops" class="btn btn-primary">1. Shops</a>
+            <a asp-page="/Admin/ShopWhatsApp" class="btn btn-outline-primary">2. Shop WhatsApp</a>
+            <a asp-page="/Admin/Templates" class="btn btn-outline-primary">3. Templates</a>
+        }
+        else
+        {
+            <a asp-page="/Customers/Index" class="btn btn-primary">Customers</a>
+            <a asp-page="/Invoices/Index" class="btn btn-outline-primary">Bills &amp; Reminders</a>
+            @if (User.IsInRole("ShopOwner"))
+            {
+                <a asp-page="/Send/Index" class="btn btn-outline-primary">Send Messages</a>
+            }
+        }
     </div>
 </div>

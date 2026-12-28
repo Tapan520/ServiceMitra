@@ -1,3 +1,4 @@
+using ServiceMitra.Messaging;
 using ServiceMitra.Models;
 using ServiceMitra.Notifications;
 using ServiceMitra.Repositories;
@@ -39,6 +40,9 @@ public sealed class ScheduledMessageWorker : BackgroundService
         var repository = scope.ServiceProvider.GetRequiredService<IScheduledMessageRepository>();
         var messageService = scope.ServiceProvider.GetRequiredService<ICustomerMessageService>();
 
+        var messaging = scope.ServiceProvider.GetRequiredService<IMessagingRepository>();
+        var templates = scope.ServiceProvider.GetRequiredService<ITemplateMessenger>();
+
         var dueItems = await repository.GetDueAsync(DateTime.UtcNow, 50, cancellationToken);
         foreach (var item in dueItems)
         {
@@ -56,9 +60,38 @@ public sealed class ScheduledMessageWorker : BackgroundService
                 ? item.Title
                 : item.Subject;
 
-            var result = await messageService.SendAsync(customer, item.Channel, subject, item.MessageBody, cancellationToken);
-
+            NotificationResult result;
             var destination = ResolveDestination(item);
+
+            if (item.TemplateId is { } templateId)
+            {
+                var template = await messaging.GetTemplateAsync(templateId, cancellationToken);
+                if (template is null || template.OwnerUserId != item.OwnerUserId || template.Status != TemplateStatuses.Approved)
+                {
+                    result = NotificationResult.Fail("The template is no longer approved.");
+                }
+                else
+                {
+                    var values = new Dictionary<string, string?>
+                    {
+                        ["customer_name"] = item.CustomerName,
+                        ["shop_name"] = await messaging.GetShopNameAsync(item.OwnerUserId, cancellationToken),
+                        ["service_type"] = item.ServiceType,
+                        ["occasion_name"] = item.Title,
+                        ["offer"] = item.OfferText
+                    };
+                    var sent = await templates.SendAsync(customer, item.Channel, template, values, cancellationToken);
+                    result = sent.Result;
+                    item.MessageBody = sent.MessageBody;
+                }
+            }
+            else
+            {
+                // Schedules created before templates were introduced.
+                result = await messageService.SendAsync(customer, item.Channel, subject, item.MessageBody, cancellationToken);
+            }
+
+            await messaging.LogOutboundAsync(item.CustomerId, item.Channel, destination, item.MessageBody, result.Success, result.ProviderMessageId, result.Error, cancellationToken);
 
             if (result.Success)
             {

@@ -6,8 +6,13 @@ public static class OccasionTypes
     public const string Birthday = "birthday";
     public const string Anniversary = "anniversary";
     public const string Festival = "festival";
+    public const string Offer = "offer";
+    public const string Bill = "bill";
 
-    public static readonly string[] All = [Service, Birthday, Anniversary, Festival];
+    public static readonly string[] All = [Service, Bill, Birthday, Anniversary, Festival, Offer];
+
+    /// <summary>Types a shop can send or schedule from the Send Messages page.</summary>
+    public static readonly string[] Broadcast = [Offer, Festival, Birthday, Anniversary];
 }
 
 public static class TemplateStatuses

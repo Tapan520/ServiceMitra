@@ -1,0 +1,162 @@
+@page
+@model ServiceMitra.Pages.Send.IndexModel
+@{
+    ViewData["Title"] = "Send Messages";
+}
+
+<h2 class="page-title">Send Messages</h2>
+<p class="page-subtitle mb-4">Send offers, schemes, product prices and greetings using your approved messages.</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+@if (Model.Templates.Count == 0)
+{
+    <div class="alert alert-warning">You have no approved offer or greeting messages yet. Ask your admin to add them.</div>
+}
+
+<div class="card sr-card mb-4">
+    <div class="card-header">New message</div>
+    <div class="card-body">
+        <form method="post" asp-page-handler="Create">
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Input.TemplateId" class="form-label">1. Message</label>
+                    <select asp-for="Input.TemplateId" class="form-select">
+                        @foreach (var t in Model.Templates)
+                        {
+                            <option value="@t.Id">@t.DisplayName: @t.BodyText</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.Title" class="form-label">Title (festival or product name)</label>
+                    <input asp-for="Input.Title" class="form-control" placeholder="Diwali, New hair spa" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.OfferText" class="form-label">Offer or price text</label>
+                    <input asp-for="Input.OfferText" class="form-control" placeholder="20% off till Sunday" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Audience" class="form-label">2. Send to</label>
+                    <select asp-for="Input.Audience" class="form-select">
+                        <option value="all">All customers</option>
+                        <option value="interest">Customers with an interest</option>
+                        <option value="selected">Selected customers</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Interest" class="form-label">Interest</label>
+                    <select asp-for="Input.Interest" class="form-select">
+                        @foreach (var interest in Model.Interests)
+                        {
+                            <option value="@interest">@interest</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Channel" class="form-label">Channel</label>
+                    <select asp-for="Input.Channel" class="form-select">
+                        <option value="whatsapp">WhatsApp</option>
+                        <option value="sms">SMS</option>
+                        <option value="email">Email</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <details>
+                        <summary>Choose customers (for "Selected customers")</summary>
+                        <div class="row g-2 mt-1" style="max-height: 240px; overflow-y: auto;">
+                            @foreach (var c in Model.Customers)
+                            {
+                                <label class="col-md-4 col-sm-6">
+                                    <input type="checkbox" name="Input.SelectedCustomerIds" value="@c.Id" checked="@Model.Input.SelectedCustomerIds.Contains(c.Id)" />
+                                    @c.FullName
+                                </label>
+                            }
+                        </div>
+                    </details>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.SendAt" class="form-label">3. When (blank = now)</label>
+                    <input asp-for="Input.SendAt" type="datetime-local" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.Frequency" class="form-label">Repeat</label>
+                    <select asp-for="Input.Frequency" class="form-select">
+                        <option value="once">Once</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Input.EndAt" class="form-label">Stop repeating after</label>
+                    <input asp-for="Input.EndAt" type="datetime-local" class="form-control" />
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-3">Send</button>
+        </form>
+    </div>
+</div>
+
+<h4 class="h5 mb-3">Sent and scheduled</h4>
+<div class="table-wrap">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr><th>Customer</th><th>Title</th><th>Channel</th><th>Repeat</th><th>Time</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Schedules)
+            {
+                var done = !item.IsActive && item.LastSentUtc is not null;
+                <tr>
+                    <td>@item.CustomerName</td>
+                    <td>@item.Title</td>
+                    <td>@item.Channel</td>
+                    <td>@item.Frequency</td>
+                    <td>@Model.ToShopTime(item.IsActive ? item.NextRunUtc : item.LastSentUtc ?? item.NextRunUtc).ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@(done ? "Sent" : item.IsActive ? "Waiting" : "Stopped") <div class="small text-danger">@item.LastError</div></td>
+                    <td>
+                        <div class="d-flex gap-2">
+                            @if (item.IsActive)
+                            {
+                                <form method="post" asp-page-handler="Pause">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Pause</button>
+                                </form>
+                            }
+                            else if (!done)
+                            {
+                                <form method="post" asp-page-handler="Resume">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Resume</button>
+                                </form>
+                            }
+                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this entry?');">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Pages" class="mt-3 d-flex justify-content-end">
+        <ul class="pagination pagination-sm flex-wrap">
+            @for (var i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.PageNumber ? "active" : null)">
+                    <a class="page-link" asp-page="/Send/Index" asp-route-page="@i">@i</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

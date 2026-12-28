@@ -15,7 +15,7 @@ public sealed class CustomerRepository : ICustomerRepository
     public async Task<IReadOnlyList<Customer>> GetAllAsync(long? ownerUserId = null, CancellationToken cancellationToken = default)
     {
         var sql = @"
-SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
+SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
 FROM customers";
 
         if (ownerUserId.HasValue)
@@ -55,6 +55,7 @@ FROM customers";
                 WhatsAppNumber = reader.IsDBNull(whatsappOrdinal) ? null : reader.GetString(whatsappOrdinal),
                 Email = reader.IsDBNull(emailOrdinal) ? null : reader.GetString(emailOrdinal),
                 ServiceType = reader.IsDBNull(serviceTypeOrdinal) ? null : reader.GetString(serviceTypeOrdinal),
+                Interests = reader.IsDBNull(reader.GetOrdinal("interests")) ? null : reader.GetString("interests"),
                 DateOfBirth = ReadDate(reader, "date_of_birth"),
                 AnniversaryDate = ReadDate(reader, "anniversary_date"),
                 WhatsAppOptOut = reader.GetBoolean("whatsapp_opt_out"),
@@ -68,7 +69,7 @@ FROM customers";
     public async Task<Customer?> GetByIdAsync(long id, long? ownerUserId = null, CancellationToken cancellationToken = default)
     {
         var sql = @"
-SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
+SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
 FROM customers
 WHERE id = @id";
 
@@ -111,6 +112,7 @@ WHERE id = @id";
             WhatsAppNumber = reader.IsDBNull(whatsappOrdinal) ? null : reader.GetString(whatsappOrdinal),
             Email = reader.IsDBNull(emailOrdinal) ? null : reader.GetString(emailOrdinal),
             ServiceType = reader.IsDBNull(serviceTypeOrdinal) ? null : reader.GetString(serviceTypeOrdinal),
+            Interests = reader.IsDBNull(reader.GetOrdinal("interests")) ? null : reader.GetString("interests"),
             DateOfBirth = ReadDate(reader, "date_of_birth"),
             AnniversaryDate = ReadDate(reader, "anniversary_date"),
             WhatsAppOptOut = reader.GetBoolean("whatsapp_opt_out"),
@@ -121,8 +123,8 @@ WHERE id = @id";
     public async Task<long> CreateAsync(Customer customer, long? ownerUserId = null, CancellationToken cancellationToken = default)
     {
         const string sql = @"
-INSERT INTO customers (owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, date_of_birth, anniversary_date, whatsapp_opt_out)
-VALUES (@ownerUserId, @fullName, @phoneNumber, @whatsAppNumber, @email, @serviceType, @dateOfBirth, @anniversaryDate, @optOut);
+INSERT INTO customers (owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, date_of_birth, anniversary_date, whatsapp_opt_out, interests)
+VALUES (@ownerUserId, @fullName, @phoneNumber, @whatsAppNumber, @email, @serviceType, @dateOfBirth, @anniversaryDate, @optOut, @interests);
 SELECT LAST_INSERT_ID();";
 
         await using var connection = _connectionFactory.CreateConnection();
@@ -139,6 +141,7 @@ SELECT LAST_INSERT_ID();";
         cmd.Parameters.AddWithValue("@dateOfBirth", customer.DateOfBirth?.Date);
         cmd.Parameters.AddWithValue("@anniversaryDate", customer.AnniversaryDate?.Date);
         cmd.Parameters.AddWithValue("@optOut", customer.WhatsAppOptOut);
+        cmd.Parameters.AddWithValue("@interests", customer.Interests);
 
         var id = await cmd.ExecuteScalarAsync(cancellationToken);
         return Convert.ToInt64(id);
@@ -155,7 +158,8 @@ SET full_name = @fullName,
     service_type = @serviceType,
     date_of_birth = @dateOfBirth,
     anniversary_date = @anniversaryDate,
-    whatsapp_opt_out = @optOut
+    whatsapp_opt_out = @optOut,
+    interests = @interests
 WHERE id = @id";
 
         if (ownerUserId.HasValue)
@@ -183,6 +187,7 @@ WHERE id = @id";
         cmd.Parameters.AddWithValue("@dateOfBirth", customer.DateOfBirth?.Date);
         cmd.Parameters.AddWithValue("@anniversaryDate", customer.AnniversaryDate?.Date);
         cmd.Parameters.AddWithValue("@optOut", customer.WhatsAppOptOut);
+        cmd.Parameters.AddWithValue("@interests", customer.Interests);
 
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }

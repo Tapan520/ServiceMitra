@@ -464,6 +464,34 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'outbound_messages' AND COLUMN_
 
         await EnsureColumnExistsAsync(
             connection,
+            "customers",
+            "interests",
+            "ALTER TABLE customers ADD COLUMN interests VARCHAR(300) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "scheduled_messages",
+            "template_id",
+            "ALTER TABLE scheduled_messages ADD COLUMN template_id BIGINT NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "scheduled_messages",
+            "offer_text",
+            "ALTER TABLE scheduled_messages ADD COLUMN offer_text VARCHAR(200) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "scheduled_messages",
+            "attempts",
+            "ALTER TABLE scheduled_messages ADD COLUMN attempts INT NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
             "message_templates",
             "owner_user_id",
             "ALTER TABLE message_templates ADD COLUMN owner_user_id BIGINT NOT NULL DEFAULT 0;",

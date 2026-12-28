@@ -42,12 +42,13 @@ public sealed class IndexModel : PageModel
         string occasionType, long templateId, bool sendWhatsApp, bool sendSms, bool sendEmail,
         TimeSpan? sendTime, string? offerText, bool isEnabled, CancellationToken cancellationToken)
     {
-        if (occasionType is not (OccasionTypes.Service or OccasionTypes.Birthday or OccasionTypes.Anniversary))
+        if (occasionType is not (OccasionTypes.Service or OccasionTypes.Bill or OccasionTypes.Birthday or OccasionTypes.Anniversary))
         {
             return BadRequest();
         }
 
-        var isService = occasionType == OccasionTypes.Service;
+        // Service reminders and bills have no schedule of their own.
+        var isService = occasionType is OccasionTypes.Service or OccasionTypes.Bill;
 
         // Choosing no template removes the setting.
         if (templateId == 0)

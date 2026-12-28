@@ -63,14 +63,14 @@ WHERE id = @id;";
     public Task<IReadOnlyList<ShopOccasionSetting>> GetEnabledOccasionSettingsAsync(CancellationToken cancellationToken = default) =>
         QueryAsync($"SELECT {SettingColumns} FROM shop_occasion_settings WHERE is_enabled = 1 AND occasion_type IN ('birthday', 'anniversary');", MapSetting, cancellationToken);
 
-    public async Task<ShopOccasionSetting?> GetServiceSettingAsync(long ownerUserId, CancellationToken cancellationToken = default)
+    public async Task<ShopOccasionSetting?> GetShopSettingAsync(long ownerUserId, string occasionType, CancellationToken cancellationToken = default)
     {
         // Only the shop's own template can be sent from the shop's WhatsApp account.
         var rows = await QueryAsync(
             $@"SELECT {SettingColumns} FROM shop_occasion_settings
-WHERE occasion_type = 'service' AND is_enabled = 1 AND owner_user_id = @owner
+WHERE occasion_type = @type AND is_enabled = 1 AND owner_user_id = @owner
   AND template_id IN (SELECT id FROM message_templates WHERE owner_user_id = @owner);",
-            MapSetting, cancellationToken, ("@owner", ownerUserId));
+            MapSetting, cancellationToken, ("@owner", ownerUserId), ("@type", occasionType));
         return rows.FirstOrDefault();
     }
 
@@ -167,6 +167,15 @@ VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @e
             ("@status", status), ("@error", shortError), ("@destination", destination), ("@body", messageBody),
             ("@providerId", providerMessageId));
     }
+
+    public Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            @"INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
+VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @error);",
+            cancellationToken,
+            ("@customer", customerId), ("@channel", channel), ("@destination", destination), ("@body", messageBody),
+            ("@status", success ? "sent" : "failed"), ("@providerId", providerMessageId),
+            ("@error", error is { Length: > 500 } ? error[..500] : error));
 
     private static MessageTemplate MapTemplate(MySqlDataReader r) => new()
     {

@@ -2,14 +2,14 @@
 @using ServiceMitra.Models
 @model ServiceMitra.Pages.Messaging.IndexModel
 @{
-    ViewData["Title"] = "Message Setup";
+    ViewData["Title"] = "Auto Messages";
     List<MessageTemplate> Approved(string type) =>
         Model.Templates.Where(t => t.OccasionType == type && t.Status == TemplateStatuses.Approved).ToList();
 }
 
-<h2 class="page-title">Message Setup</h2>
+<h2 class="page-title">Auto Messages</h2>
 <p class="page-subtitle mb-4">
-    Choose which approved message goes out for each occasion.
+    Choose the approved message used for reminders, bills and special days. These go out without further action.
     @if (Model.IsPlatformDefault)
     {
         <strong>You are editing the platform defaults, used for customers that have no shop owner. Each shop uses its own templates.</strong>
@@ -37,12 +37,12 @@
     }
 }
 
-@foreach (var type in new[] { OccasionTypes.Service, OccasionTypes.Birthday, OccasionTypes.Anniversary })
+@foreach (var type in new[] { OccasionTypes.Service, OccasionTypes.Bill, OccasionTypes.Birthday, OccasionTypes.Anniversary })
 {
     var current = Model.Settings.FirstOrDefault(s => s.OccasionType == type);
-    var isService = type == OccasionTypes.Service;
+    var isService = type is OccasionTypes.Service or OccasionTypes.Bill;
     <div class="card sr-card mb-3">
-        <div class="card-header">@(isService ? "Service reminder" : type == OccasionTypes.Birthday ? "Birthday" : "Anniversary")</div>
+        <div class="card-header">@(type == OccasionTypes.Service ? "Service reminder" : type == OccasionTypes.Bill ? "Service bill" : type == OccasionTypes.Birthday ? "Birthday" : "Anniversary")</div>
         <div class="card-body">
             <form method="post" asp-page-handler="Setting">
                 <input type="hidden" name="occasionType" value="@type" />
@@ -63,7 +63,7 @@
                     </div>
                     @if (isService)
                     {
-                        <div class="col-12 form-text">The channel and number of days before are set on each invoice.</div>
+                        <div class="col-12 form-text">@(type == OccasionTypes.Bill ? "Sent when you tick Send Bill Now on a bill." : "The channel and number of days before are set on each bill.")</div>
                     }
                     else
                     {

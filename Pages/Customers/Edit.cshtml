@@ -40,6 +40,10 @@
             <span asp-validation-for="Input.ServiceType" class="text-danger"></span>
         </div>
         <div class="col-md-4">
+            <label asp-for="Input.Interests" class="form-label"></label>
+            <input asp-for="Input.Interests" class="form-control" placeholder="Hair colour, Facial (separate with commas)" />
+        </div>
+        <div class="col-md-4">
             <label asp-for="Input.DateOfBirth" class="form-label"></label>
             <input asp-for="Input.DateOfBirth" type="date" class="form-control" />
         </div>

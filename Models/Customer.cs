@@ -9,6 +9,8 @@ public sealed class Customer
     public string? WhatsAppNumber { get; set; }
     public string? Email { get; set; }
     public string? ServiceType { get; set; }
+    /// <summary>Comma separated, used to target offers.</summary>
+    public string? Interests { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public DateTime? AnniversaryDate { get; set; }
     public bool WhatsAppOptOut { get; set; }
