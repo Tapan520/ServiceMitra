@@ -2,6 +2,11 @@
 @model ServiceMitra.Pages.Customers.IndexModel
 @{
     ViewData["Title"] = "Customers";
+    var nameSortDir = Model.NextSortDirection("name");
+    var whatsappSortDir = Model.NextSortDirection("whatsapp");
+    var emailSortDir = Model.NextSortDirection("email");
+    var serviceSortDir = Model.NextSortDirection("service");
+    var interestsSortDir = Model.NextSortDirection("interests");
 }
 
 <h2 class="page-title">Customers</h2>
@@ -76,11 +81,41 @@
         <table class="table table-striped align-middle">
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>WhatsApp</th>
-                    <th>Email</th>
-                    <th>Service Type</th>
-                    <th>Interests</th>
+                    <th>
+                        <a asp-page="/Customers/Index"
+                           asp-route-page="@Model.PageNumber"
+                           asp-route-CustomerSort="name"
+                           asp-route-CustomerSortDir="@nameSortDir"
+                           class="text-decoration-none text-body-emphasis">Name @(Model.SortIndicator("name"))</a>
+                    </th>
+                    <th>
+                        <a asp-page="/Customers/Index"
+                           asp-route-page="@Model.PageNumber"
+                           asp-route-CustomerSort="whatsapp"
+                           asp-route-CustomerSortDir="@whatsappSortDir"
+                           class="text-decoration-none text-body-emphasis">WhatsApp @(Model.SortIndicator("whatsapp"))</a>
+                    </th>
+                    <th>
+                        <a asp-page="/Customers/Index"
+                           asp-route-page="@Model.PageNumber"
+                           asp-route-CustomerSort="email"
+                           asp-route-CustomerSortDir="@emailSortDir"
+                           class="text-decoration-none text-body-emphasis">Email @(Model.SortIndicator("email"))</a>
+                    </th>
+                    <th>
+                        <a asp-page="/Customers/Index"
+                           asp-route-page="@Model.PageNumber"
+                           asp-route-CustomerSort="service"
+                           asp-route-CustomerSortDir="@serviceSortDir"
+                           class="text-decoration-none text-body-emphasis">Service Type @(Model.SortIndicator("service"))</a>
+                    </th>
+                    <th>
+                        <a asp-page="/Customers/Index"
+                           asp-route-page="@Model.PageNumber"
+                           asp-route-CustomerSort="interests"
+                           asp-route-CustomerSortDir="@interestsSortDir"
+                           class="text-decoration-none text-body-emphasis">Interests @(Model.SortIndicator("interests"))</a>
+                    </th>
                     <th></th>
                 </tr>
             </thead>
@@ -110,7 +145,11 @@
             @for (var i = 1; i <= Model.TotalPages; i++)
             {
                 <li class="page-item @(i == Model.PageNumber ? "active" : null)">
-                    <a class="page-link" asp-page="/Customers/Index" asp-route-page="@i">@i</a>
+                    <a class="page-link"
+                       asp-page="/Customers/Index"
+                       asp-route-page="@i"
+                       asp-route-CustomerSort="@Model.CustomerSort"
+                       asp-route-CustomerSortDir="@Model.CustomerSortDir">@i</a>
                 </li>
             }
         </ul>

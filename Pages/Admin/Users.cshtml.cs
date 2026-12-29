@@ -53,6 +53,12 @@ public sealed class UsersModel : PageModel
     [BindProperty(SupportsGet = true)]
     public int LogPageSize { get; set; } = DefaultPageSize;
 
+    [BindProperty(SupportsGet = true)]
+    public string UserSort { get; set; } = "created";
+
+    [BindProperty(SupportsGet = true)]
+    public string UserSortDir { get; set; } = "desc";
+
     [BindProperty]
     public CreateUserInput Input { get; set; } = new()
     {
@@ -211,9 +217,36 @@ public sealed class UsersModel : PageModel
         return RedirectToPage();
     }
 
+    public async Task<IActionResult> OnPostDeleteLogsAsync(CancellationToken cancellationToken)
+    {
+        if (!IsSuperAdmin)
+        {
+            return Forbid();
+        }
+
+        var deleted = await _userAuthRepository.DeleteAccessLogsAsync(BuildLogQuery(), cancellationToken);
+        StatusMessage = deleted == 1 ? "1 access log deleted." : $"{deleted} access logs deleted.";
+
+        LogPage = 1;
+
+        return RedirectToPage(new
+        {
+            LogSearch,
+            LogEventType,
+            LogResult,
+            LogFromDate = LogFromDate?.ToString("yyyy-MM-dd"),
+            LogToDate = LogToDate?.ToString("yyyy-MM-dd"),
+            LogPage,
+            LogPageSize,
+            UserSort,
+            UserSortDir
+        });
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        Users = await _userAuthRepository.GetUsersAsync(cancellationToken);
+        var users = await _userAuthRepository.GetUsersAsync(cancellationToken);
+        Users = SortUsers(users);
 
         if (IsSuperAdmin)
         {
@@ -310,6 +343,69 @@ public sealed class UsersModel : PageModel
         };
 
         return query;
+    }
+
+    public string NextSortDirection(string column)
+    {
+        var normalizedColumn = Normalize(column) ?? "created";
+        var normalizedSort = Normalize(UserSort) ?? "created";
+        var normalizedDirection = NormalizeSortDirection(UserSortDir);
+
+        return string.Equals(normalizedSort, normalizedColumn, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(normalizedDirection, "asc", StringComparison.OrdinalIgnoreCase)
+            ? "desc"
+            : "asc";
+    }
+
+    public string SortIndicator(string column)
+    {
+        var normalizedColumn = Normalize(column) ?? "created";
+        var normalizedSort = Normalize(UserSort) ?? "created";
+
+        if (!string.Equals(normalizedSort, normalizedColumn, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return string.Equals(NormalizeSortDirection(UserSortDir), "asc", StringComparison.OrdinalIgnoreCase)
+            ? " \u25B2"
+            : " \u25BC";
+    }
+
+    private IReadOnlyList<AppUserListItem> SortUsers(IReadOnlyList<AppUserListItem> users)
+    {
+        var sortBy = (Normalize(UserSort) ?? "created").ToLowerInvariant();
+        var sortDir = NormalizeSortDirection(UserSortDir);
+        var ascending = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase);
+
+        IOrderedEnumerable<AppUserListItem> sorted = sortBy switch
+        {
+            "name" => ascending
+                ? users.OrderBy(x => x.FullName, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.FullName, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.Id),
+            "email" => ascending
+                ? users.OrderBy(x => x.Email, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.Email, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.Id),
+            "role" => ascending
+                ? users.OrderBy(x => x.RoleName, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.RoleName, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.Id),
+            "approval" => ascending
+                ? users.OrderBy(x => x.ApprovalStatus, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.ApprovalStatus, StringComparer.OrdinalIgnoreCase).ThenByDescending(x => x.Id),
+            "active" => ascending
+                ? users.OrderBy(x => x.IsActive).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.IsActive).ThenByDescending(x => x.Id),
+            _ => ascending
+                ? users.OrderBy(x => x.CreatedUtc).ThenBy(x => x.Id)
+                : users.OrderByDescending(x => x.CreatedUtc).ThenByDescending(x => x.Id)
+        };
+
+        return sorted.ToList();
+    }
+
+    private static string NormalizeSortDirection(string? value)
+    {
+        return string.Equals(value, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
     }
 
     private static string? Normalize(string? value)

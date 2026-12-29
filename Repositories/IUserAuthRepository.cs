@@ -13,5 +13,6 @@ public interface IUserAuthRepository
     Task<int> CountAccessLogsAsync(AppUserAccessLogQuery query, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AppUserAccessLogItem>> GetAccessLogsAsync(AppUserAccessLogQuery query, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AppUserAccessLogItem>> GetAccessLogsForExportAsync(AppUserAccessLogQuery query, int maxRows = 10000, CancellationToken cancellationToken = default);
+    Task<int> DeleteAccessLogsAsync(AppUserAccessLogQuery query, CancellationToken cancellationToken = default);
     Task AddAccessLogAsync(AppUserAccessLogWrite write, CancellationToken cancellationToken = default);
 }
