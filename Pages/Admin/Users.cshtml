@@ -2,6 +2,12 @@
 @model ServiceMitra.Pages.Admin.UsersModel
 @{
     ViewData["Title"] = "User Administration";
+    var nameSortDir = Model.NextSortDirection("name");
+    var emailSortDir = Model.NextSortDirection("email");
+    var roleSortDir = Model.NextSortDirection("role");
+    var approvalSortDir = Model.NextSortDirection("approval");
+    var activeSortDir = Model.NextSortDirection("active");
+    var createdSortDir = Model.NextSortDirection("created");
 }
 
 <h2 class="page-title">User Administration</h2>
@@ -66,12 +72,84 @@ else
 <table class="table table-striped align-middle">
     <thead>
         <tr>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Approval</th>
-            <th>Active</th>
-            <th>Created</th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="name"
+                   asp-route-UserSortDir="@nameSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Name @(Model.SortIndicator("name"))</a>
+            </th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="email"
+                   asp-route-UserSortDir="@emailSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Email @(Model.SortIndicator("email"))</a>
+            </th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="role"
+                   asp-route-UserSortDir="@roleSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Role @(Model.SortIndicator("role"))</a>
+            </th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="approval"
+                   asp-route-UserSortDir="@approvalSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Approval @(Model.SortIndicator("approval"))</a>
+            </th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="active"
+                   asp-route-UserSortDir="@activeSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Active @(Model.SortIndicator("active"))</a>
+            </th>
+            <th>
+                <a asp-page="/Admin/Users"
+                   asp-route-UserSort="created"
+                   asp-route-UserSortDir="@createdSortDir"
+                   asp-route-LogSearch="@Model.LogSearch"
+                   asp-route-LogEventType="@Model.LogEventType"
+                   asp-route-LogResult="@Model.LogResult"
+                   asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
+                   asp-route-LogPage="@Model.LogPage"
+                   asp-route-LogPageSize="@Model.LogPageSize"
+                   class="text-decoration-none text-body-emphasis">Created @(Model.SortIndicator("created"))</a>
+            </th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -133,7 +211,7 @@ else
 
     <div class="card sr-card mb-3">
         <div class="card-body">
-            <form method="get" class="row g-2 align-items-end">
+            <form id="accessLogsFilterForm" method="get" class="row g-2 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label">Search</label>
                     <input asp-for="LogSearch" class="form-control" placeholder="email, event, message, ip" />
@@ -177,7 +255,23 @@ else
                        asp-route-LogFromDate="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))"
                        asp-route-LogToDate="@(Model.LogToDate?.ToString("yyyy-MM-dd"))"
                        class="btn btn-outline-success btn-sm">Export CSV</a>
+                    <button type="submit"
+                            form="deleteLogsForm"
+                            class="btn btn-outline-danger btn-sm"
+                            formnovalidate
+                            onclick="return confirm('Delete access logs for the current filter?');">Delete Logs</button>
                 </div>
+            </form>
+            <form id="deleteLogsForm" method="post" asp-page-handler="DeleteLogs" class="d-none">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="LogSearch" value="@Model.LogSearch" />
+                <input type="hidden" name="LogEventType" value="@Model.LogEventType" />
+                <input type="hidden" name="LogResult" value="@Model.LogResult" />
+                <input type="hidden" name="LogFromDate" value="@(Model.LogFromDate?.ToString("yyyy-MM-dd"))" />
+                <input type="hidden" name="LogToDate" value="@(Model.LogToDate?.ToString("yyyy-MM-dd"))" />
+                <input type="hidden" name="LogPageSize" value="@Model.LogPageSize" />
+                <input type="hidden" name="UserSort" value="@Model.UserSort" />
+                <input type="hidden" name="UserSortDir" value="@Model.UserSortDir" />
             </form>
         </div>
     </div>

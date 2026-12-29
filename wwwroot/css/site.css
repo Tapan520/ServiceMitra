@@ -257,6 +257,17 @@ textarea::placeholder {
   background-color: color-mix(in srgb, var(--sr-primary) 6%, transparent);
 }
 
+.sr-webhook-table {
+  min-width: 1220px;
+}
+
+.sr-webhook-table .sr-webhook-provider-id,
+.sr-webhook-table .sr-webhook-error {
+  white-space: normal;
+  word-break: break-word;
+  min-width: 220px;
+}
+
 .alert {
   border-radius: 0.8rem;
   border-width: 1px;

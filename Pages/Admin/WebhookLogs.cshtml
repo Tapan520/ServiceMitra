@@ -66,20 +66,20 @@
 
 <div class="table-wrap">
 <div class="table-responsive">
-    <table class="table table-striped table-sm align-middle">
+    <table class="table table-striped table-sm align-middle sr-webhook-table">
         <thead>
             <tr>
-                <th>ID</th>
-                <th>Updated (UTC)</th>
-                <th>Customer</th>
-                <th>Channel</th>
-                <th>Destination</th>
-                <th>Status</th>
-                <th>Provider Status</th>
-                <th>Delivered</th>
-                <th>Read</th>
-                <th>Provider Message ID</th>
-                <th>Error</th>
+                <th class="text-nowrap">ID</th>
+                <th class="text-nowrap">Updated (UTC)</th>
+                <th class="text-nowrap">Customer</th>
+                <th class="text-nowrap">Channel</th>
+                <th class="text-nowrap">Destination</th>
+                <th class="text-nowrap">Status</th>
+                <th class="text-nowrap">Provider Status</th>
+                <th class="text-nowrap">Delivered</th>
+                <th class="text-nowrap">Read</th>
+                <th class="text-nowrap">Provider Message ID</th>
+                <th class="text-nowrap">Error</th>
             </tr>
         </thead>
         <tbody>
@@ -94,17 +94,17 @@
             @foreach (var log in Model.Logs)
             {
                 <tr>
-                    <td>@log.Id</td>
-                    <td>@log.UpdatedUtc.ToString("dd MMM yyyy HH:mm")</td>
+                    <td class="text-nowrap">@log.Id</td>
+                    <td class="text-nowrap">@log.UpdatedUtc.ToString("dd MMM yyyy HH:mm")</td>
                     <td>@log.CustomerName</td>
-                    <td>@log.Channel</td>
-                    <td>@log.Destination</td>
-                    <td>@log.Status</td>
-                    <td>@log.ProviderStatus</td>
-                    <td>@log.DeliveredUtc?.ToString("dd MMM yyyy HH:mm")</td>
-                    <td>@log.ReadUtc?.ToString("dd MMM yyyy HH:mm")</td>
-                    <td><small>@log.ProviderMessageId</small></td>
-                    <td>@log.Error</td>
+                    <td class="text-nowrap text-lowercase">@log.Channel</td>
+                    <td class="text-nowrap">@log.Destination</td>
+                    <td class="text-nowrap text-lowercase">@log.Status</td>
+                    <td class="text-nowrap text-lowercase">@log.ProviderStatus</td>
+                    <td class="text-nowrap">@log.DeliveredUtc?.ToString("dd MMM yyyy HH:mm")</td>
+                    <td class="text-nowrap">@log.ReadUtc?.ToString("dd MMM yyyy HH:mm")</td>
+                    <td class="sr-webhook-provider-id"><small>@log.ProviderMessageId</small></td>
+                    <td class="sr-webhook-error">@log.Error</td>
                 </tr>
             }
         }

@@ -246,6 +246,20 @@ LIMIT @maxRows;";
         return await ReadAccessLogsAsync(command, cancellationToken);
     }
 
+    public async Task<int> DeleteAccessLogsAsync(AppUserAccessLogQuery query, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        var whereClause = ApplyAccessLogFilters(command, query);
+        command.CommandText = $@"
+DELETE FROM app_user_access_logs
+{whereClause};";
+
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task AddAccessLogAsync(AppUserAccessLogWrite write, CancellationToken cancellationToken = default)
     {
         const string sql = @"
