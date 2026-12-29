@@ -10,7 +10,7 @@
 
 ## Data Layer
 
-`DatabaseInitializer` creates schema and sample seed rows.
+`DatabaseInitializer` creates the schema, draft sample templates and the Super Admin account.
 
 Primary tables:
 
@@ -33,7 +33,7 @@ Primary tables:
 
 - WhatsApp: `WhatsAppCloudSender`
 - Email: `SmtpEmailSender`
-- SMS: `SmsConsoleSender` (stub)
+- SMS: `TwilioSmsSender` (test mode by default)
 
 `CustomerMessageService` routes generic message requests to channel sender.
 

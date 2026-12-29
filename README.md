@@ -90,14 +90,14 @@ dotnet run --project ServiceMitra.csproj
 
 3. Open app URL shown in console.
 
-> On startup, `DatabaseInitializer` creates required tables and inserts sample seed rows when empty.
+> On startup, `DatabaseInitializer` creates required tables, draft sample templates and the Super Admin account.
 
 ## Key UI Pages
 
 - `/Customers/Index`
 - `/Invoices/Index`
 - `/Orders/Index`
-- `/Greetings/Index`
+- `/Send`
 
 ## Key API Endpoints
 

@@ -39,8 +39,6 @@ FROM system_settings;";
 
         return new IntegrationSettings
         {
-            ExternalApiBaseUrl = GetString(map, "ExternalApiBaseUrl"),
-            ExternalApiToken = GetString(map, "ExternalApiToken"),
             WhatsAppUseConsoleStub = GetBool(map, "WhatsAppUseConsoleStub", true),
             WhatsAppBaseUrl = GetString(map, "WhatsAppBaseUrl"),
             WhatsAppApiVersion = GetString(map, "WhatsAppApiVersion"),
@@ -68,8 +66,6 @@ FROM system_settings;";
     {
         var values = new Dictionary<string, string?>
         {
-            ["ExternalApiBaseUrl"] = Normalize(settings.ExternalApiBaseUrl),
-            ["ExternalApiToken"] = Normalize(settings.ExternalApiToken),
             ["WhatsAppUseConsoleStub"] = settings.WhatsAppUseConsoleStub ? "true" : "false",
             ["WhatsAppBaseUrl"] = Normalize(settings.WhatsAppBaseUrl),
             ["WhatsAppApiVersion"] = Normalize(settings.WhatsAppApiVersion),

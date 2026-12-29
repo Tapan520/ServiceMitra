@@ -1,0 +1,14 @@
+{
+  "appId": "com.servicemitra.app",
+  "appName": "ServiceMitra",
+  "webDir": "www",
+  "server": {
+    "url": "https://servicemitra.up.railway.app",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "appendUserAgent": "ServiceMitraApp",
+    "backgroundColor": "#2563eb"
+  }
+}

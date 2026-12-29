@@ -55,7 +55,7 @@ Build and maintain a service-industry communication platform:
 
 - `IWhatsAppSender` -> `WhatsAppCloudSender`
 - `IEmailSender` -> `SmtpEmailSender`
-- `ISmsSender` -> `SmsConsoleSender` (stub)
+- `ISmsSender` -> `TwilioSmsSender` (test mode by default)
 - `ICustomerMessageService` -> channel router
 
 ### Reminder System

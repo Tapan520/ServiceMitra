@@ -2,9 +2,6 @@ namespace ServiceMitra.Models.Admin;
 
 public sealed class IntegrationSettings
 {
-    public string? ExternalApiBaseUrl { get; set; }
-    public string? ExternalApiToken { get; set; }
-
     public bool WhatsAppUseConsoleStub { get; set; } = true;
     public string? WhatsAppBaseUrl { get; set; }
     public string? WhatsAppApiVersion { get; set; }
@@ -27,20 +24,6 @@ public sealed class IntegrationSettings
     public string? SmsAccountSid { get; set; }
     public string? SmsAuthToken { get; set; }
     public string? SmsFromNumber { get; set; }
-}
-
-public sealed class WhatsAppInboundMessageLogItem
-{
-    public long Id { get; set; }
-    public string? ProviderMessageId { get; set; }
-    public string? WaId { get; set; }
-    public string? FromNumber { get; set; }
-    public string? ProfileName { get; set; }
-    public string MessageType { get; set; } = "text";
-    public string? MessageText { get; set; }
-    public DateTime? MessageUtc { get; set; }
-    public string? RawPayload { get; set; }
-    public DateTime CreatedUtc { get; set; }
 }
 
 public sealed class ShopItem
