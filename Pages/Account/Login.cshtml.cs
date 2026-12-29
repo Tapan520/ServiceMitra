@@ -129,14 +129,18 @@ public sealed class LoginModel : PageModel
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
 
+        // The Android app adds this to its user agent. Its users stay signed in after closing it.
+        var inApp = Request.Headers.UserAgent.ToString().Contains("ServiceMitraApp", StringComparison.Ordinal);
+
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
             new AuthenticationProperties
             {
-                IsPersistent = Input.RememberMe,
+                IsPersistent = Input.RememberMe || inApp,
                 AllowRefresh = true,
-                ExpiresUtc = Input.RememberMe ? DateTimeOffset.UtcNow.AddDays(14) : null
+                ExpiresUtc = inApp ? DateTimeOffset.UtcNow.AddDays(30)
+                    : Input.RememberMe ? DateTimeOffset.UtcNow.AddDays(14) : null
             });
 
         await _userAuthRepository.AddAccessLogAsync(new AppUserAccessLogWrite

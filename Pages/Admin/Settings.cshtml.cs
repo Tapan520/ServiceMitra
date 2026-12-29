@@ -28,8 +28,6 @@ public sealed class SettingsModel : PageModel
         var settings = await _adminPanelRepository.GetIntegrationSettingsAsync(cancellationToken);
         Input = new SettingsInput
         {
-            ExternalApiBaseUrl = settings.ExternalApiBaseUrl,
-            ExternalApiToken = settings.ExternalApiToken,
             WhatsAppUseConsoleStub = settings.WhatsAppUseConsoleStub,
             WhatsAppBaseUrl = settings.WhatsAppBaseUrl,
             WhatsAppApiVersion = settings.WhatsAppApiVersion,
@@ -62,8 +60,6 @@ public sealed class SettingsModel : PageModel
 
         await _adminPanelRepository.SaveIntegrationSettingsAsync(new IntegrationSettings
         {
-            ExternalApiBaseUrl = Normalize(Input.ExternalApiBaseUrl),
-            ExternalApiToken = Normalize(Input.ExternalApiToken),
             WhatsAppUseConsoleStub = Input.WhatsAppUseConsoleStub,
             WhatsAppBaseUrl = Normalize(Input.WhatsAppBaseUrl),
             WhatsAppApiVersion = Normalize(Input.WhatsAppApiVersion),
@@ -97,14 +93,6 @@ public sealed class SettingsModel : PageModel
 
     public sealed class SettingsInput
     {
-        [Display(Name = "External API Base URL")]
-        [StringLength(300)]
-        public string? ExternalApiBaseUrl { get; set; }
-
-        [Display(Name = "External API Token")]
-        [StringLength(500)]
-        public string? ExternalApiToken { get; set; }
-
         [Display(Name = "WhatsApp: Use Console Stub")]
         public bool WhatsAppUseConsoleStub { get; set; } = true;
 

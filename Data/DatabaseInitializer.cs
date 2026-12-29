@@ -164,12 +164,6 @@ CREATE TABLE IF NOT EXISTS service_order_stage_history (
     CONSTRAINT fk_order_stage_history_order FOREIGN KEY (order_id) REFERENCES service_orders(id)
 );
 
-CREATE TABLE IF NOT EXISTS app_roles (
-    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    role_name VARCHAR(50) NOT NULL,
-    CONSTRAINT uq_app_roles_role_name UNIQUE (role_name)
-);
-
 CREATE TABLE IF NOT EXISTS app_users (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(150) NOT NULL,
@@ -313,59 +307,6 @@ SELECT * FROM (
 ) AS seed
 WHERE NOT EXISTS (SELECT 1 FROM message_templates);
 
-INSERT INTO app_roles (role_name)
-SELECT 'SuperAdmin' WHERE NOT EXISTS (SELECT 1 FROM app_roles WHERE role_name = 'SuperAdmin');
-
-INSERT INTO app_roles (role_name)
-SELECT 'Admin' WHERE NOT EXISTS (SELECT 1 FROM app_roles WHERE role_name = 'Admin');
-
-INSERT INTO app_roles (role_name)
-SELECT 'ShopOwner' WHERE NOT EXISTS (SELECT 1 FROM app_roles WHERE role_name = 'ShopOwner');
-
-INSERT INTO app_roles (role_name)
-SELECT 'Customer' WHERE NOT EXISTS (SELECT 1 FROM app_roles WHERE role_name = 'Customer');
-
-INSERT INTO customers (full_name, phone_number, whatsapp_number, email, service_type)
-SELECT 'Rahul Sharma', '9876543210', '919876543210', 'rahul.sharma@example.com', 'Car Service'
-WHERE NOT EXISTS (SELECT 1 FROM customers);
-
-INSERT INTO service_invoices (customer_id, bill_number, amount, service_date, next_service_date, notes)
-SELECT c.id, 'INV-1001', 2499.00, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 180 DAY), 'Engine oil and filter replaced.'
-FROM customers c
-WHERE NOT EXISTS (SELECT 1 FROM service_invoices)
-ORDER BY c.id
-LIMIT 1;
-
-INSERT INTO reminder_schedules (invoice_id, customer_id, channel, template_key, scheduled_for_utc, status)
-SELECT i.id, i.customer_id, 'whatsapp', 'next-service', UTC_TIMESTAMP(), 'pending'
-FROM service_invoices i
-WHERE NOT EXISTS (SELECT 1 FROM reminder_schedules)
-ORDER BY i.id
-LIMIT 1;
-
-INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
-SELECT rs.id, rs.customer_id, rs.channel, c.whatsapp_number,
-       'Hi Rahul Sharma, this is a sample reminder message.',
-       'queued', NULL, NULL
-FROM reminder_schedules rs
-INNER JOIN customers c ON c.id = rs.customer_id
-WHERE NOT EXISTS (SELECT 1 FROM outbound_messages)
-ORDER BY rs.id
-LIMIT 1;
-
-INSERT INTO service_orders (customer_id, order_number, service_title, asset_type, asset_identifier, current_stage_no, scheduled_date, notes)
-SELECT c.id, 'SO-1001', 'AC Deep Service', 'AC', 'Daikin FTKM35', 2, DATE_ADD(CURDATE(), INTERVAL 2 DAY), 'Customer requested morning slot.'
-FROM customers c
-WHERE NOT EXISTS (SELECT 1 FROM service_orders)
-ORDER BY c.id
-LIMIT 1;
-
-INSERT INTO service_order_stage_history (order_id, stage_no, remarks)
-SELECT so.id, 1, 'Order created.'
-FROM service_orders so
-WHERE NOT EXISTS (SELECT 1 FROM service_order_stage_history)
-ORDER BY so.id
-LIMIT 1;
 ";
 
         await command.ExecuteNonQueryAsync(cancellationToken);

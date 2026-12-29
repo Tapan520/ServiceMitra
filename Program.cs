@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using ServiceMitra.Models;
 using ServiceMitra.Services;
 using QuestPDF.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using ServiceMitra.Security;
@@ -41,6 +42,25 @@ builder.Services
         options.AccessDeniedPath = "/Account/AccessDenied";
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
+
+        // Logins can last weeks, so sign out accounts that were disabled or changed role since.
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var email = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+            var users = context.HttpContext.RequestServices.GetRequiredService<IUserAuthRepository>();
+            var user = string.IsNullOrWhiteSpace(email)
+                ? null
+                : await users.GetByEmailAsync(email, context.HttpContext.RequestAborted);
+
+            if (user is null
+                || !user.IsActive
+                || !string.Equals(user.ApprovalStatus, UserApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase)
+                || context.Principal?.IsInRole(user.RoleName) != true)
+            {
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>

@@ -40,7 +40,7 @@ On startup, DB tables are created automatically if missing.
   - `/Customers/Index`
   - `/Invoices/Index`
   - `/Orders/Index`
-  - `/Greetings/Index`
+  - `/Send`
 
 ## Common Issue
 

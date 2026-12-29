@@ -9,3 +9,7 @@ appsettings.json
 
 # Encryption keys for shop WhatsApp tokens
 App_Data/
+
+# Local notes and secrets - never commit
+ServiceMitra_Notes.txt
+*_Notes.txt
