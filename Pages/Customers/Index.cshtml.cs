@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ServiceMitra.Messaging;
 using ServiceMitra.Models;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
@@ -28,10 +29,10 @@ public sealed class IndexModel : PageModel
     public int RequestedPage { get; set; } = 1;
 
     [BindProperty(SupportsGet = true)]
-    public string CustomerSort { get; set; } = "name";
+    public string? CustomerSort { get; set; } = "name";
 
     [BindProperty(SupportsGet = true)]
-    public string CustomerSortDir { get; set; } = "asc";
+    public string? CustomerSortDir { get; set; } = "asc";
 
     [BindProperty]
     public CustomerInput Input { get; set; } = new();
@@ -39,13 +40,47 @@ public sealed class IndexModel : PageModel
     [TempData]
     public string? StatusMessage { get; set; }
 
+    [TempData]
+    public string? ErrorMessage { get; set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken);
     }
 
+    /// <summary>Only a shop may record consent for its whole list at once.</summary>
+    public bool CanApplyToAll => CurrentOwnerUserId is not null;
+
+    public async Task<IActionResult> OnPostConsentAsync(List<long> selectedIds, string? consentSource, bool confirmed, bool applyToAll, CancellationToken cancellationToken)
+    {
+        if (!confirmed || !ConsentSources.All.Contains(consentSource))
+        {
+            ErrorMessage = "Choose how the customers agreed and tick the confirmation.";
+            return RedirectToPage();
+        }
+
+        IReadOnlyCollection<long> ids = selectedIds;
+        if (applyToAll && CanApplyToAll)
+        {
+            // Those who replied STOP are left out.
+            ids = (await _customerRepository.GetAllAsync(CurrentOwnerUserId, cancellationToken))
+                .Where(x => !x.WhatsAppOptOut)
+                .Select(x => x.Id)
+                .ToList();
+        }
+
+        var changed = await _customerRepository.SetConsentAsync(ids, true, consentSource!, User.UserId(), CurrentOwnerUserId, cancellationToken);
+        StatusMessage = $"Consent recorded for {changed} customer(s).";
+        return RedirectToPage();
+    }
+
     public async Task<IActionResult> OnPostCreateAsync(CancellationToken cancellationToken)
     {
+        if (Input.MarketingConsent && !ConsentSources.All.Contains(Input.ConsentSource))
+        {
+            ModelState.AddModelError(string.Empty, "Choose how the customer agreed to receive offers.");
+        }
+
         if (!ModelState.IsValid)
         {
             await LoadAsync(cancellationToken);
@@ -65,7 +100,12 @@ public sealed class IndexModel : PageModel
             WhatsAppOptOut = Input.WhatsAppOptOut
         };
 
-        await _customerRepository.CreateAsync(customer, CurrentOwnerUserId, cancellationToken);
+        var id = await _customerRepository.CreateAsync(customer, CurrentOwnerUserId, cancellationToken);
+        if (Input.MarketingConsent)
+        {
+            await _customerRepository.SetConsentAsync([id], true, Input.ConsentSource!, User.UserId(), CurrentOwnerUserId, cancellationToken);
+        }
+
         StatusMessage = "Customer created.";
 
         return RedirectToPage();
@@ -201,5 +241,11 @@ public sealed class IndexModel : PageModel
 
         [Display(Name = "Do not send WhatsApp")]
         public bool WhatsAppOptOut { get; set; }
+
+        [Display(Name = "Agreed to receive offers and greetings")]
+        public bool MarketingConsent { get; set; }
+
+        [Display(Name = "How they agreed")]
+        public string? ConsentSource { get; set; }
     }
 }

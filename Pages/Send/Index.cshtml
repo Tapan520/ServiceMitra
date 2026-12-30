@@ -16,6 +16,16 @@
     <div class="alert alert-warning">You have no approved offer or greeting messages yet. Ask your admin to add them.</div>
 }
 
+@if (Model.Usage is { } usage)
+{
+    <div class="alert @(usage.Reached ? "alert-danger" : "alert-info")">
+        WhatsApp and SMS messages used this month: <strong>@usage</strong>.
+        @(usage.Reached ? "Nothing more will be sent until your admin raises the limit." : "")
+    </div>
+}
+<p class="small text-muted">Offers and greetings go only to customers who agreed to receive them: @Model.Customers.Count(c => c.MarketingConsent) of @Model.Customers.Count so far.
+    <a asp-page="/Customers/Index">Record consent</a></p>
+
 <div class="card sr-card mb-4">
     <div class="card-header">New message</div>
     <div class="card-body">
@@ -72,7 +82,7 @@
                             {
                                 <label class="col-md-4 col-sm-6">
                                     <input type="checkbox" name="Input.SelectedCustomerIds" value="@c.Id" checked="@Model.Input.SelectedCustomerIds.Contains(c.Id)" />
-                                    @c.FullName
+                                    @c.FullName @(c.MarketingConsent ? "" : "(no consent)")
                                 </label>
                             }
                         </div>

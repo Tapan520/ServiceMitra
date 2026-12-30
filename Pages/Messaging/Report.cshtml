@@ -1,0 +1,129 @@
+@page
+@model ServiceMitra.Pages.Messaging.ReportModel
+@{
+    ViewData["Title"] = "Delivery Report";
+    var from = Model.From?.ToString("yyyy-MM-dd");
+    var to = Model.To?.ToString("yyyy-MM-dd");
+}
+
+<h2 class="page-title">Delivery Report</h2>
+<p class="page-subtitle mb-4">What happened to the messages sent to your customers.</p>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="alert alert-success">@Model.StatusMessage</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="From">From</label>
+        <input type="date" id="From" name="From" value="@from" class="form-control" />
+    </div>
+    <div class="col-6 col-md-3">
+        <label class="form-label" for="To">To</label>
+        <input type="date" id="To" name="To" value="@to" class="form-control" />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="Channel">Channel</label>
+        <select asp-for="Channel" class="form-select">
+            <option value="all">All</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="sms">SMS</option>
+            <option value="email">Email</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="Status">Status</label>
+        <select asp-for="Status" class="form-select">
+            <option value="all">All</option>
+            <option value="sent">Sent only</option>
+            <option value="delivered">Delivered, not read</option>
+            <option value="read">Read</option>
+            <option value="failed">Failed</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Show</button>
+    </div>
+</form>
+
+<div class="row g-3 mb-2">
+    @foreach (var (label, value) in new[] { ("Sent", Model.Summary.Sent), ("Delivered", Model.Summary.Delivered), ("Read", Model.Summary.Read), ("Failed", Model.Summary.Failed) })
+    {
+        <div class="col-6 col-md-3">
+            <div class="card sr-card">
+                <div class="card-body py-3">
+                    <div class="small text-muted">@label</div>
+                    <div class="h3 mb-0 @(label == "Failed" && value > 0 ? "text-danger" : null)">@value</div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+<p class="small text-muted mb-3">
+    Delivered and read are reported by WhatsApp only; customers who turn read receipts off show as delivered.
+    WhatsApp and SMS used this month: <strong>@Model.Usage</strong>.
+</p>
+
+<div class="table-wrap">
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr><th>Time</th><th>Customer</th><th>Channel</th><th>Message</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="text-muted">No messages in this period.</td></tr>
+            }
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td class="text-nowrap">@Model.ToShopTime(item.CreatedUtc).ToString("dd MMM HH:mm")</td>
+                    <td>@item.CustomerName</td>
+                    <td>@item.Channel</td>
+                    <td class="small" style="min-width: 14rem;">@item.MessageBody</td>
+                    <td>
+                        <span class="badge @(item.Status switch { "failed" => "text-bg-danger", "read" => "text-bg-success", "delivered" => "text-bg-primary", _ => "text-bg-secondary" })">@item.Status</span>
+                        @if (item.Status == "failed")
+                        {
+                            <div class="small text-danger">@item.Error</div>
+                        }
+                    </td>
+                    <td>
+                        @if (item.CanResend)
+                        {
+                            <form method="post" asp-page-handler="Resend" asp-route-From="@from" asp-route-To="@to" asp-route-Channel="@Model.Channel" asp-route-Status="@Model.Status" asp-route-PageNo="@Model.PageNo">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Resend</button>
+                            </form>
+                        }
+                        else if (item.ResentAlready)
+                        {
+                            <span class="small text-muted">Resent</span>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Pages" class="mt-3 d-flex justify-content-end">
+        <ul class="pagination pagination-sm flex-wrap">
+            @for (var i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.PageNo ? "active" : null)">
+                    <a class="page-link" asp-page="/Messaging/Report" asp-route-From="@from" asp-route-To="@to" asp-route-Channel="@Model.Channel" asp-route-Status="@Model.Status" asp-route-PageNo="@i">@i</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

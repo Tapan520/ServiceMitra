@@ -1,3 +1,5 @@
+using ServiceMitra.Models;
+
 namespace ServiceMitra.Reminders;
 
 public sealed class DispatchResult
@@ -7,4 +9,5 @@ public sealed class DispatchResult
     public string MessageBody { get; set; } = string.Empty;
     public string? ProviderMessageId { get; set; }
     public string? Error { get; set; }
+    public MessageMeta Meta { get; set; } = new(null, null, false);
 }

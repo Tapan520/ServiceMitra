@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using ServiceMitra.Messaging;
+using ServiceMitra.Models;
 using ServiceMitra.Models.Admin;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
@@ -15,9 +16,17 @@ public sealed class ShopsModel : PageModel
 {
     private readonly IAdminPanelRepository _adminPanelRepository;
 
-    public ShopsModel(IAdminPanelRepository adminPanelRepository)
+    private readonly IMessageControlRepository _control;
+    private readonly IMessageGate _gate;
+
+    /// <summary>Messages used this month and the limit, by shop owner.</summary>
+    public Dictionary<long, ShopUsage> Usage { get; } = [];
+
+    public ShopsModel(IAdminPanelRepository adminPanelRepository, IMessageControlRepository control, IMessageGate gate)
     {
         _adminPanelRepository = adminPanelRepository;
+        _control = control;
+        _gate = gate;
     }
 
     public IReadOnlyList<ShopItem> Shops { get; private set; } = [];
@@ -86,6 +95,29 @@ public sealed class ShopsModel : PageModel
         return RedirectToPage();
     }
 
+    public async Task<IActionResult> OnPostLimitAsync(long ownerUserId, int? monthlyLimit, CancellationToken cancellationToken)
+    {
+        // Limits control cost, so only the Super Admin sets them.
+        if (!IsSuperAdmin)
+        {
+            return Forbid();
+        }
+
+        var shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
+        // ModelState.IsValid would also check the Create Shop form, which was not posted.
+        if (ModelState[nameof(monthlyLimit)] is { Errors.Count: > 0 }
+            || monthlyLimit is < 0 or > 10_000_000
+            || shops.All(x => x.ShopOwnerUserId != ownerUserId))
+        {
+            StatusMessage = "Enter a limit from 0 to 10000000, or leave it blank for no limit.";
+            return RedirectToPage();
+        }
+
+        await _control.SetMonthlyLimitAsync(ownerUserId, monthlyLimit, cancellationToken);
+        StatusMessage = monthlyLimit is null ? "Limit removed." : $"Monthly limit set to {monthlyLimit}.";
+        return RedirectToPage();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var admins = await _adminPanelRepository.GetAdminUsersAsync(cancellationToken);
@@ -96,6 +128,10 @@ public sealed class ShopsModel : PageModel
         ShopOwnerOptions.AddRange(owners.Select(x => new SelectListItem(x.DisplayName, x.Id.ToString())));
 
         Shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
+        foreach (var owner in Shops.Where(x => x.ShopOwnerUserId.HasValue).Select(x => x.ShopOwnerUserId!.Value).Distinct())
+        {
+            Usage[owner] = await _control.GetUsageAsync(owner, _gate.CurrentPeriod, cancellationToken);
+        }
 
         if (!IsSuperAdmin)
         {

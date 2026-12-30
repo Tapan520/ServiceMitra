@@ -17,8 +17,16 @@ public sealed class IndexModel : PageModel
     private readonly IMessagingRepository _messaging;
     private readonly TimeZoneInfo _timeZone;
 
-    public IndexModel(ICustomerRepository customers, IScheduledMessageRepository schedules, IMessagingRepository messaging, IOptions<MessagingOptions> options)
+    private readonly IMessageControlRepository _control;
+    private readonly IMessageGate _gate;
+
+    /// <summary>This month's messages against the shop's limit; null for admins.</summary>
+    public ShopUsage? Usage { get; private set; }
+
+    public IndexModel(ICustomerRepository customers, IScheduledMessageRepository schedules, IMessagingRepository messaging, IOptions<MessagingOptions> options, IMessageControlRepository control, IMessageGate gate)
     {
+        _control = control;
+        _gate = gate;
         _customers = customers;
         _schedules = schedules;
         _messaging = messaging;
@@ -89,7 +97,7 @@ public sealed class IndexModel : PageModel
         };
 
         // Skip those who cannot receive it on this channel.
-        var reachable = audience.Where(c => Input.Channel switch
+        var reachable = audience.Where(c => c.MarketingConsent && Input.Channel switch
         {
             "email" => !string.IsNullOrWhiteSpace(c.Email),
             "sms" => !string.IsNullOrWhiteSpace(c.PhoneNumber),
@@ -98,7 +106,7 @@ public sealed class IndexModel : PageModel
 
         if (reachable.Count == 0)
         {
-            ModelState.AddModelError(string.Empty, "No customer in this selection can receive the message.");
+            ModelState.AddModelError(string.Empty, "No customer in this selection can receive the message. Offers go only to customers who agreed to receive them.");
         }
 
         if (!ModelState.IsValid)
@@ -122,7 +130,7 @@ public sealed class IndexModel : PageModel
 
         var skipped = audience.Count - reachable.Count;
         StatusMessage = $"{(Input.SendAt is null ? "Sending" : "Scheduled")} to {count} customer(s)."
-            + (skipped > 0 ? $" {skipped} skipped (no contact detail or opted out)." : string.Empty);
+            + (skipped > 0 ? $" {skipped} skipped (no consent, no contact detail or opted out)." : string.Empty);
         return RedirectToPage();
     }
 
@@ -154,6 +162,11 @@ public sealed class IndexModel : PageModel
         var all = await _customers.GetAllAsync(OwnerUserId, cancellationToken);
         Customers = OwnerUserId is null ? all.Where(c => c.OwnerUserId is null).ToList() : all;
         Interests = Customers.SelectMany(SplitInterests).Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();
+
+        if (OwnerUserId is { } owner)
+        {
+            Usage = await _control.GetUsageAsync(owner, _gate.CurrentPeriod, cancellationToken);
+        }
 
         var schedules = await _schedules.GetRecentAsync(2000, OwnerUserId, cancellationToken);
         TotalPages = Math.Max(1, (int)Math.Ceiling(schedules.Count / (double)PageSize));

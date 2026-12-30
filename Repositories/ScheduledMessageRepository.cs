@@ -388,6 +388,33 @@ VALUES
         await tx.CommitAsync(cancellationToken);
     }
 
+    public async Task MarkBlockedAsync(ScheduledMessageDueItem item, string destination, string error, CancellationToken cancellationToken = default)
+    {
+        var nextRunUtc = CalculateNextRunUtc(item);
+        error = error.Length > 500 ? error[..500] : error;
+
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = @"
+UPDATE scheduled_messages
+SET next_run_utc = @nextRunUtc, is_active = @isActive, last_error = @error, attempts = 0
+WHERE id = @id;
+
+INSERT INTO scheduled_message_logs
+(schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
+VALUES (@id, @customerId, @channel, @destination, @messageBody, 'failed', NULL, @error);";
+        cmd.Parameters.AddWithValue("@nextRunUtc", nextRunUtc ?? item.NextRunUtc);
+        cmd.Parameters.AddWithValue("@isActive", nextRunUtc.HasValue);
+        cmd.Parameters.AddWithValue("@error", error);
+        cmd.Parameters.AddWithValue("@id", item.Id);
+        cmd.Parameters.AddWithValue("@customerId", item.CustomerId);
+        cmd.Parameters.AddWithValue("@channel", item.Channel);
+        cmd.Parameters.AddWithValue("@destination", destination);
+        cmd.Parameters.AddWithValue("@messageBody", item.MessageBody);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task MarkFailedAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string error, CancellationToken cancellationToken = default)
     {
         await using var connection = _connectionFactory.CreateConnection();

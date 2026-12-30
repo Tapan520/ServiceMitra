@@ -13,14 +13,17 @@ public sealed class ReminderDispatcher : IReminderDispatcher
 
     private readonly IMessagingRepository _messagingRepository;
     private readonly ITemplateMessenger _templateMessenger;
+    private readonly IMessageGate _gate;
 
     public ReminderDispatcher(
         IWhatsAppSender whatsAppSender,
         IEmailSender emailSender,
         ISmsSender smsSender,
         IMessagingRepository messagingRepository,
-        ITemplateMessenger templateMessenger)
+        ITemplateMessenger templateMessenger,
+        IMessageGate gate)
     {
+        _gate = gate;
         _messagingRepository = messagingRepository;
         _templateMessenger = templateMessenger;
         _whatsAppSender = whatsAppSender;
@@ -62,13 +65,15 @@ public sealed class ReminderDispatcher : IReminderDispatcher
         {
             var emailDestination = item.Email ?? string.Empty;
             var subject = BuildSubject(item);
-            var emailResult = await _emailSender.SendAsync(emailDestination, subject, message, cancellationToken);
+            var emailResult = await _gate.SendAsync(item.CustomerId, item.Channel, false,
+                () => _emailSender.SendAsync(emailDestination, subject, message, cancellationToken), cancellationToken);
 
             return new DispatchResult
             {
                 Success = emailResult.Success,
                 Destination = emailDestination,
                 MessageBody = message,
+                Meta = new MessageMeta(null, null, false, subject),
                 ProviderMessageId = emailResult.ProviderMessageId,
                 Error = emailResult.Error
             };
@@ -77,7 +82,8 @@ public sealed class ReminderDispatcher : IReminderDispatcher
         if (string.Equals(item.Channel, "sms", StringComparison.OrdinalIgnoreCase))
         {
             var smsDestination = item.PhoneNumber ?? string.Empty;
-            var smsResult = await _smsSender.SendAsync(smsDestination, message, cancellationToken);
+            var smsResult = await _gate.SendAsync(item.CustomerId, item.Channel, false,
+                () => _smsSender.SendAsync(smsDestination, message, cancellationToken), cancellationToken);
 
             return new DispatchResult
             {
@@ -102,7 +108,8 @@ public sealed class ReminderDispatcher : IReminderDispatcher
             };
         }
 
-        var result = await _whatsAppSender.SendAsync(item.OwnerUserId, destination, message, cancellationToken);
+        var result = await _gate.SendAsync(item.CustomerId, item.Channel, false,
+            () => _whatsAppSender.SendAsync(item.OwnerUserId, destination, message, cancellationToken), cancellationToken);
 
         return new DispatchResult
         {
@@ -152,6 +159,7 @@ public sealed class ReminderDispatcher : IReminderDispatcher
         return new DispatchResult
         {
             Success = sent.Result.Success,
+            Meta = sent.Meta,
             Destination = sent.Destination,
             MessageBody = sent.MessageBody,
             ProviderMessageId = sent.Result.ProviderMessageId,

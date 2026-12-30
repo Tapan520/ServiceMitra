@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ServiceMitra.Messaging;
+using ServiceMitra.Models;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
 using ServiceMitra.Services;
@@ -75,7 +76,12 @@ public sealed class ImportModel : PageModel
         var added = 0;
         foreach (var row in Rows.Where(x => x.Problem is null))
         {
-            await _customers.CreateAsync(row.Customer, owner, cancellationToken);
+            var id = await _customers.CreateAsync(row.Customer, owner, cancellationToken);
+            if (row.Customer.MarketingConsent)
+            {
+                await _customers.SetConsentAsync([id], true, ConsentSources.CsvImport, User.UserId(), owner, cancellationToken);
+            }
+
             added++;
         }
 

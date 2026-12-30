@@ -15,7 +15,7 @@ public sealed class CustomerRepository : ICustomerRepository
     public async Task<IReadOnlyList<Customer>> GetAllAsync(long? ownerUserId = null, CancellationToken cancellationToken = default)
     {
         var sql = @"
-SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
+SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, marketing_consent, marketing_consent_utc, marketing_consent_source, created_utc
 FROM customers";
 
         if (ownerUserId.HasValue)
@@ -59,6 +59,9 @@ FROM customers";
                 DateOfBirth = ReadDate(reader, "date_of_birth"),
                 AnniversaryDate = ReadDate(reader, "anniversary_date"),
                 WhatsAppOptOut = reader.GetBoolean("whatsapp_opt_out"),
+                MarketingConsent = reader.GetBoolean("marketing_consent"),
+                MarketingConsentUtc = ReadDate(reader, "marketing_consent_utc"),
+                MarketingConsentSource = reader.IsDBNull(reader.GetOrdinal("marketing_consent_source")) ? null : reader.GetString("marketing_consent_source"),
                 CreatedUtc = reader.GetDateTime("created_utc")
             });
         }
@@ -69,7 +72,7 @@ FROM customers";
     public async Task<Customer?> GetByIdAsync(long id, long? ownerUserId = null, CancellationToken cancellationToken = default)
     {
         var sql = @"
-SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, created_utc
+SELECT id, owner_user_id, full_name, phone_number, whatsapp_number, email, service_type, interests, date_of_birth, anniversary_date, whatsapp_opt_out, marketing_consent, marketing_consent_utc, marketing_consent_source, created_utc
 FROM customers
 WHERE id = @id";
 
@@ -116,6 +119,9 @@ WHERE id = @id";
             DateOfBirth = ReadDate(reader, "date_of_birth"),
             AnniversaryDate = ReadDate(reader, "anniversary_date"),
             WhatsAppOptOut = reader.GetBoolean("whatsapp_opt_out"),
+            MarketingConsent = reader.GetBoolean("marketing_consent"),
+            MarketingConsentUtc = ReadDate(reader, "marketing_consent_utc"),
+            MarketingConsentSource = reader.IsDBNull(reader.GetOrdinal("marketing_consent_source")) ? null : reader.GetString("marketing_consent_source"),
             CreatedUtc = reader.GetDateTime("created_utc")
         };
     }
@@ -195,9 +201,20 @@ WHERE id = @id";
     public async Task<int> OptOutWhatsAppAsync(long ownerUserId, string fromNumber, CancellationToken cancellationToken = default)
     {
         // Also matches numbers saved without the 91 country code.
+        // STOP also withdraws consent to offers.
         const string sql = @"
+INSERT INTO customer_consent_log (customer_id, consented, source)
+SELECT id, 0, @source FROM customers
+WHERE marketing_consent = 1 AND whatsapp_number IS NOT NULL
+  AND COALESCE(owner_user_id, 0) = @owner
+  AND @number IN (REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', ''),
+                  CONCAT('91', REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', '')));
+
 UPDATE customers
-SET whatsapp_opt_out = 1
+SET whatsapp_opt_out = 1,
+    marketing_consent_utc = IF(marketing_consent = 1, UTC_TIMESTAMP(), marketing_consent_utc),
+    marketing_consent_source = IF(marketing_consent = 1, @source, marketing_consent_source),
+    marketing_consent = 0
 WHERE whatsapp_number IS NOT NULL
   AND COALESCE(owner_user_id, 0) = @owner
   AND @number IN (REPLACE(REPLACE(whatsapp_number, '+', ''), ' ', ''),
@@ -208,8 +225,104 @@ WHERE whatsapp_number IS NOT NULL
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("@owner", ownerUserId);
+        cmd.Parameters.AddWithValue("@source", ConsentSources.Stop);
         cmd.Parameters.AddWithValue("@number", fromNumber.Replace(" ", string.Empty).Replace("+", string.Empty));
         return await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<int> SetConsentAsync(IReadOnlyCollection<long> customerIds, bool consented, string source, long? changedByUserId, long? ownerUserId = null, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        var changed = 0;
+        foreach (var id in customerIds)
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = @"
+UPDATE customers
+SET marketing_consent = @consented, marketing_consent_utc = UTC_TIMESTAMP(), marketing_consent_source = @source
+WHERE id = @id AND marketing_consent <> @consented"
+                + (ownerUserId.HasValue ? " AND owner_user_id = @owner;" : ";");
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@consented", consented);
+            cmd.Parameters.AddWithValue("@source", source);
+            if (ownerUserId.HasValue)
+            {
+                cmd.Parameters.AddWithValue("@owner", ownerUserId.Value);
+            }
+
+            if (await cmd.ExecuteNonQueryAsync(cancellationToken) != 1)
+            {
+                continue;
+            }
+
+            await using var log = connection.CreateCommand();
+            log.CommandText = "INSERT INTO customer_consent_log (customer_id, consented, source, changed_by_user_id) VALUES (@id, @consented, @source, @user);";
+            log.Parameters.AddWithValue("@id", id);
+            log.Parameters.AddWithValue("@consented", consented);
+            log.Parameters.AddWithValue("@source", source);
+            log.Parameters.AddWithValue("@user", changedByUserId);
+            await log.ExecuteNonQueryAsync(cancellationToken);
+            changed++;
+        }
+
+        return changed;
+    }
+
+    public async Task<(int Bills, int Orders, int Messages)> CountRecordsAsync(long customerId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        async Task<int> Count(string table)
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"SELECT COUNT(*) FROM {table} WHERE customer_id = @id;";
+            cmd.Parameters.AddWithValue("@id", customerId);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync(cancellationToken));
+        }
+
+        return (await Count("service_invoices"), await Count("service_orders"), await Count("outbound_messages"));
+    }
+
+    public async Task<bool> DeleteAsync(long customerId, long? ownerUserId = null, CancellationToken cancellationToken = default)
+    {
+        if (await GetByIdAsync(customerId, ownerUserId, cancellationToken) is null)
+        {
+            return false;
+        }
+
+        // Children first, because of the foreign keys.
+        string[] statements =
+        [
+            "DELETE FROM outbound_messages WHERE customer_id = @id OR schedule_id IN (SELECT id FROM reminder_schedules WHERE customer_id = @id OR invoice_id IN (SELECT id FROM service_invoices WHERE customer_id = @id));",
+            "DELETE FROM reminder_schedules WHERE customer_id = @id OR invoice_id IN (SELECT id FROM service_invoices WHERE customer_id = @id);",
+            "DELETE FROM scheduled_message_logs WHERE customer_id = @id OR schedule_id IN (SELECT id FROM scheduled_messages WHERE customer_id = @id);",
+            "DELETE FROM scheduled_messages WHERE customer_id = @id;",
+            "DELETE FROM occasion_dispatch_log WHERE customer_id = @id;",
+            "DELETE FROM inbound_whatsapp_messages WHERE customer_id = @id;",
+            "DELETE FROM customer_consent_log WHERE customer_id = @id;",
+            "DELETE FROM service_order_stage_history WHERE order_id IN (SELECT id FROM service_orders WHERE customer_id = @id);",
+            "DELETE FROM service_orders WHERE customer_id = @id;",
+            "DELETE FROM service_invoices WHERE customer_id = @id;",
+            "DELETE FROM customers WHERE id = @id;"
+        ];
+
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken);
+        foreach (var sql in statements)
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@id", customerId);
+            await cmd.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await tx.CommitAsync(cancellationToken);
+        return true;
     }
 
     private static DateTime? ReadDate(MySqlConnector.MySqlDataReader reader, string column)

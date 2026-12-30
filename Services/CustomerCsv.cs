@@ -11,7 +11,7 @@ public static class CustomerCsv
 {
     public const int MaxRows = 2000;
 
-    public const string Header = "Name,Phone,WhatsApp,Email,ServiceType,Interests,DateOfBirth,Anniversary,DoNotSendWhatsApp";
+    public const string Header = "Name,Phone,WhatsApp,Email,ServiceType,Interests,DateOfBirth,Anniversary,DoNotSendWhatsApp,AgreedToOffers";
 
     private static readonly string[] DateFormats = ["yyyy-MM-dd", "d-M-yyyy", "d/M/yyyy"];
 
@@ -108,7 +108,8 @@ public static class CustomerCsv
                 Interests = Text("interests", 300),
                 DateOfBirth = Date("dateofbirth", "DateOfBirth"),
                 AnniversaryDate = Date("anniversary", "Anniversary"),
-                WhatsAppOptOut = Get("donotsendwhatsapp").ToLowerInvariant() is "yes" or "y" or "true" or "1"
+                WhatsAppOptOut = Get("donotsendwhatsapp").ToLowerInvariant() is "yes" or "y" or "true" or "1",
+                MarketingConsent = Get("agreedtooffers").ToLowerInvariant() is "yes" or "y" or "true" or "1"
             };
 
             if (customer.FullName.Length == 0)

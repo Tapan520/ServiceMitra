@@ -61,6 +61,8 @@ public sealed class ScheduledMessageWorker : BackgroundService
                 : item.Subject;
 
             NotificationResult result;
+            // Schedules without a template are free text, treated as promotional.
+            var meta = new MessageMeta(item.TemplateId, null, true, subject);
             var destination = ResolveDestination(item);
 
             if (item.TemplateId is { } templateId)
@@ -83,19 +85,24 @@ public sealed class ScheduledMessageWorker : BackgroundService
                     var sent = await templates.SendAsync(customer, item.Channel, template, values, cancellationToken);
                     result = sent.Result;
                     item.MessageBody = sent.MessageBody;
+                    meta = sent.Meta;
                 }
             }
             else
             {
                 // Schedules created before templates were introduced.
-                result = await messageService.SendAsync(customer, item.Channel, subject, item.MessageBody, cancellationToken);
+                result = await messageService.SendAsync(customer, item.Channel, subject, item.MessageBody, promotional: true, cancellationToken);
             }
 
-            await messaging.LogOutboundAsync(item.CustomerId, item.Channel, destination, item.MessageBody, result.Success, result.ProviderMessageId, result.Error, cancellationToken);
+            await messaging.LogOutboundAsync(item.CustomerId, item.Channel, destination, item.MessageBody, result, meta with { Source = $"schedule:{item.Id}" }, cancellationToken);
 
             if (result.Success)
             {
                 await repository.MarkSentAsync(item, destination, result.ProviderMessageId, cancellationToken);
+            }
+            else if (result.Blocked)
+            {
+                await repository.MarkBlockedAsync(item, destination, result.Error!, cancellationToken);
             }
             else
             {

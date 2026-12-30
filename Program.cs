@@ -109,6 +109,9 @@ keysPath = string.IsNullOrWhiteSpace(keysPath) ? Path.Combine(builder.Environmen
 builder.Services.AddDataProtection()
     .SetApplicationName("ServiceMitra")
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+builder.Services.AddScoped<IMessageControlRepository, MessageControlRepository>();
+builder.Services.AddScoped<IMessageGate, MessageGate>();
+builder.Services.AddScoped<IMessageResender, MessageResender>();
 builder.Services.AddScoped<ITemplateMessenger, TemplateMessenger>();
 builder.Services.AddScoped<IBillSender, BillSender>();
 builder.Services.AddScoped<IReminderDispatcher, ReminderDispatcher>();
@@ -398,7 +401,7 @@ app.MapPost("/api/mobile/greetings/send", async (
     }
 
     var subject = string.IsNullOrWhiteSpace(request.Subject) ? "Greetings from Service Provider" : request.Subject.Trim();
-    var result = await messageService.SendAsync(customer, channel, subject, request.Message.Trim(), cancellationToken);
+    var result = await messageService.SendAsync(customer, channel, subject, request.Message.Trim(), promotional: true, cancellationToken);
 
     return result.Success
         ? Results.Ok(new { success = true, channel, providerMessageId = result.ProviderMessageId })

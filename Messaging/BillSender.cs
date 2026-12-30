@@ -46,7 +46,7 @@ public sealed class BillSender : IBillSender
                 ["offer"] = setting!.OfferText
             };
             var sent = await _templates.SendAsync(customer, channel, template, values, cancellationToken);
-            await LogAsync(customer, channel, sent.Destination, sent.MessageBody, sent.Result, cancellationToken);
+            await _repository.LogOutboundAsync(customer.Id, channel, sent.Destination, sent.MessageBody, sent.Result, sent.Meta, cancellationToken);
             return sent.Result;
         }
 
@@ -58,12 +58,10 @@ public sealed class BillSender : IBillSender
         var text = string.IsNullOrWhiteSpace(customMessage)
             ? $"Hi {customer.FullName}, your service bill is generated. Bill No: {(string.IsNullOrWhiteSpace(billNumber) ? "N/A" : billNumber.Trim())}, Amount: {amount:0.00}, Service Date: {serviceDate:dd MMM yyyy}. Thank you."
             : customMessage.Trim();
-        var result = await _messages.SendAsync(customer, channel, "Service Bill", text, cancellationToken);
+        var result = await _messages.SendAsync(customer, channel, "Service Bill", text, promotional: false, cancellationToken);
         var destination = channel switch { "email" => customer.Email, "sms" => customer.PhoneNumber, _ => customer.WhatsAppNumber };
-        await LogAsync(customer, channel, destination ?? string.Empty, text, result, cancellationToken);
+        await _repository.LogOutboundAsync(customer.Id, channel, destination ?? string.Empty, text, result, new MessageMeta(null, null, false, "Service Bill"), cancellationToken);
         return result;
     }
 
-    private Task LogAsync(Customer customer, string channel, string destination, string body, NotificationResult result, CancellationToken cancellationToken) =>
-        _repository.LogOutboundAsync(customer.Id, channel, destination, body, result.Success, result.ProviderMessageId, result.Error, cancellationToken);
 }

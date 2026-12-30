@@ -275,6 +275,25 @@ CREATE TABLE IF NOT EXISTS occasion_dispatch_log (
     CONSTRAINT fk_occasion_log_customer FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 
+CREATE TABLE IF NOT EXISTS customer_consent_log (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    customer_id BIGINT NOT NULL,
+    consented TINYINT(1) NOT NULL,
+    source VARCHAR(80) NOT NULL,
+    changed_by_user_id BIGINT NULL,
+    created_utc DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_consent_log_customer FOREIGN KEY (customer_id) REFERENCES customers(id),
+    INDEX ix_consent_log_customer (customer_id)
+);
+
+-- Kept apart from the message log, so deleting a customer does not give messages back to the shop.
+CREATE TABLE IF NOT EXISTS shop_message_usage (
+    owner_user_id BIGINT NOT NULL,
+    period CHAR(7) NOT NULL,
+    used INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (owner_user_id, period)
+);
+
 CREATE TABLE IF NOT EXISTS shop_whatsapp_accounts (
     owner_user_id BIGINT NOT NULL PRIMARY KEY,
     phone_number_id VARCHAR(30) NOT NULL,
@@ -504,6 +523,76 @@ WHERE approval_status IS NULL OR approval_status = '';";
 
             await normalizeApprovalCommand.ExecuteNonQueryAsync(cancellationToken);
         }
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "marketing_consent",
+            "ALTER TABLE customers ADD COLUMN marketing_consent TINYINT(1) NOT NULL DEFAULT 0;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "marketing_consent_utc",
+            "ALTER TABLE customers ADD COLUMN marketing_consent_utc DATETIME NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "customers",
+            "marketing_consent_source",
+            "ALTER TABLE customers ADD COLUMN marketing_consent_source VARCHAR(80) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "app_users",
+            "monthly_message_limit",
+            "ALTER TABLE app_users ADD COLUMN monthly_message_limit INT NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "template_id",
+            "ALTER TABLE outbound_messages ADD COLUMN template_id BIGINT NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "template_params",
+            "ALTER TABLE outbound_messages ADD COLUMN template_params TEXT NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "promotional",
+            "ALTER TABLE outbound_messages ADD COLUMN promotional TINYINT(1) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "subject",
+            "ALTER TABLE outbound_messages ADD COLUMN subject VARCHAR(200) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "source",
+            "ALTER TABLE outbound_messages ADD COLUMN source VARCHAR(80) NULL;",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "outbound_messages",
+            "resent_utc",
+            "ALTER TABLE outbound_messages ADD COLUMN resent_utc DATETIME NULL;",
+            cancellationToken);
 
         await EnsureSuperAdminAsync(connection, cancellationToken);
     }

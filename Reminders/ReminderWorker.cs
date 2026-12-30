@@ -50,6 +50,7 @@ public sealed class ReminderWorker : BackgroundService
                     dispatch.Destination,
                     dispatch.MessageBody,
                     dispatch.ProviderMessageId,
+                    dispatch.Meta,
                     cancellationToken);
             }
             else
@@ -61,6 +62,7 @@ public sealed class ReminderWorker : BackgroundService
                     dispatch.Destination,
                     dispatch.MessageBody,
                     dispatch.Error ?? "Unknown reminder dispatch error.",
+                    dispatch.Meta,
                     cancellationToken);
             }
         }

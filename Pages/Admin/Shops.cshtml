@@ -54,6 +54,7 @@
             <th>Admin</th>
             <th>Shop Owner User</th>
             <th>Created</th>
+            <th>Messages this month</th>
             @if (Model.IsSuperAdmin)
             {
                 <th>Reassign</th>
@@ -68,6 +69,25 @@
             <td>@shop.AdminName</td>
             <td>@(shop.ShopOwnerName ?? "-")</td>
             <td>@shop.CreatedUtc.ToString("dd MMM yyyy")</td>
+            <td>
+                @if (shop.ShopOwnerUserId is { } ownerId && Model.Usage.TryGetValue(ownerId, out var usage))
+                {
+                    <div class="@(usage.Reached ? "text-danger fw-semibold" : null)">@usage</div>
+                    @if (Model.IsSuperAdmin)
+                    {
+                        <form method="post" asp-page-handler="Limit" class="d-flex gap-2 mt-1">
+                            <input type="hidden" name="ownerUserId" value="@ownerId" />
+                            <input type="number" name="monthlyLimit" min="0" max="10000000" value="@usage.Limit" placeholder="No limit"
+                                   class="form-control form-control-sm" style="min-width: 7rem; max-width: 8rem;" aria-label="Monthly limit for @shop.ShopName" />
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Set limit</button>
+                        </form>
+                    }
+                }
+                else
+                {
+                    <span>-</span>
+                }
+            </td>
             @if (Model.IsSuperAdmin)
             {
                 <td>

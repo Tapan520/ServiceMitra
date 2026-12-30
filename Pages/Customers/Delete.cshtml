@@ -1,0 +1,19 @@
+@page "{id:long}"
+@model ServiceMitra.Pages.Customers.DeleteModel
+@{
+    ViewData["Title"] = "Delete Customer";
+}
+
+<h2 class="page-title">Delete customer</h2>
+
+<div class="card sr-card">
+    <div class="card-body">
+        <p>Delete <strong>@Model.Customer.FullName</strong> (@(Model.Customer.WhatsAppNumber ?? Model.Customer.PhoneNumber ?? Model.Customer.Email ?? "no contact details"))?</p>
+        <p>This also deletes their @Model.Bills bill(s), @Model.Orders service order(s), @Model.Messages logged message(s), reminders, scheduled messages, replies and consent history.</p>
+        <p class="text-danger">This cannot be undone. If you need the bills for your accounts, save a copy first.</p>
+        <form method="post" class="actions-stack">
+            <button type="submit" class="btn btn-danger">Delete permanently</button>
+            <a asp-page="/Customers/Index" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>

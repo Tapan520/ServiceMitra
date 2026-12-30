@@ -23,6 +23,8 @@ public interface IScheduledMessageRepository
     Task<bool> PauseAsync(long scheduleId, long? ownerUserId = null, CancellationToken cancellationToken = default);
     Task<bool> ResumeAsync(long scheduleId, long? ownerUserId = null, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(long scheduleId, long? ownerUserId = null, CancellationToken cancellationToken = default);
+    /// <summary>Not allowed to send (consent or limit): no retry; a repeating schedule waits for its next date.</summary>
+    Task MarkBlockedAsync(ScheduledMessageDueItem item, string destination, string error, CancellationToken cancellationToken = default);
     Task MarkSentAsync(ScheduledMessageDueItem item, string destination, string? providerMessageId, CancellationToken cancellationToken = default);
     Task MarkFailedAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string error, CancellationToken cancellationToken = default);
 }

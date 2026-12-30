@@ -155,7 +155,7 @@ ORDER BY om.updated_utc DESC, om.id DESC;";
         return result;
     }
 
-    public async Task MarkSentAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string? providerMessageId, CancellationToken cancellationToken = default)
+    public async Task MarkSentAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string? providerMessageId, MessageMeta meta, CancellationToken cancellationToken = default)
     {
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync(cancellationToken);
@@ -177,8 +177,10 @@ WHERE id = @scheduleId;";
         }
 
         const string logSql = @"
-INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
-VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status, @providerMessageId, NULL);";
+INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error,
+                               template_id, template_params, promotional, subject)
+VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status, @providerMessageId, NULL,
+        @templateId, @params, @promotional, @subject);";
 
         await using (var logCmd = connection.CreateCommand())
         {
@@ -191,13 +193,17 @@ VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status,
             logCmd.Parameters.AddWithValue("@messageBody", messageBody);
             logCmd.Parameters.AddWithValue("@status", "sent");
             logCmd.Parameters.AddWithValue("@providerMessageId", providerMessageId);
+            logCmd.Parameters.AddWithValue("@templateId", meta.TemplateId);
+            logCmd.Parameters.AddWithValue("@params", meta.Parameters is null ? null : System.Text.Json.JsonSerializer.Serialize(meta.Parameters));
+            logCmd.Parameters.AddWithValue("@promotional", meta.Promotional);
+            logCmd.Parameters.AddWithValue("@subject", meta.Subject);
             await logCmd.ExecuteNonQueryAsync(cancellationToken);
         }
 
         await tx.CommitAsync(cancellationToken);
     }
 
-    public async Task MarkFailedAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string error, CancellationToken cancellationToken = default)
+    public async Task MarkFailedAsync(long scheduleId, long customerId, string channel, string destination, string messageBody, string error, MessageMeta meta, CancellationToken cancellationToken = default)
     {
         await using var connection = _connectionFactory.CreateConnection();
         await connection.OpenAsync(cancellationToken);
@@ -221,8 +227,10 @@ WHERE id = @scheduleId;";
         }
 
         const string logSql = @"
-INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
-VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status, NULL, @error);";
+INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error,
+                               template_id, template_params, promotional, subject)
+VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status, NULL, @error,
+        @templateId, @params, @promotional, @subject);";
 
         await using (var logCmd = connection.CreateCommand())
         {
@@ -235,6 +243,10 @@ VALUES (@scheduleId, @customerId, @channel, @destination, @messageBody, @status,
             logCmd.Parameters.AddWithValue("@messageBody", messageBody);
             logCmd.Parameters.AddWithValue("@status", "failed");
             logCmd.Parameters.AddWithValue("@error", error);
+            logCmd.Parameters.AddWithValue("@templateId", meta.TemplateId);
+            logCmd.Parameters.AddWithValue("@params", meta.Parameters is null ? null : System.Text.Json.JsonSerializer.Serialize(meta.Parameters));
+            logCmd.Parameters.AddWithValue("@promotional", meta.Promotional);
+            logCmd.Parameters.AddWithValue("@subject", meta.Subject);
             await logCmd.ExecuteNonQueryAsync(cancellationToken);
         }
 

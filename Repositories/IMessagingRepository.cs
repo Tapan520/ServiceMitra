@@ -1,4 +1,5 @@
 using ServiceMitra.Models;
+using ServiceMitra.Notifications;
 
 namespace ServiceMitra.Repositories;
 
@@ -15,7 +16,7 @@ public interface IMessagingRepository
     Task<ShopOccasionSetting?> GetShopSettingAsync(long ownerUserId, string occasionType, CancellationToken cancellationToken = default);
 
     /// <summary>Adds a sent or failed message to the message log, so delivery status can be tracked.</summary>
-    Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default);
+    Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, NotificationResult result, MessageMeta meta, CancellationToken cancellationToken = default);
     Task SaveSettingAsync(ShopOccasionSetting setting, CancellationToken cancellationToken = default);
     Task DeleteSettingAsync(long ownerUserId, string occasionType, CancellationToken cancellationToken = default);
 
@@ -27,5 +28,5 @@ public interface IMessagingRepository
 
     /// <summary>Reserves one send so that the same greeting is not sent twice.</summary>
     Task<bool> TryClaimOccasionAsync(long customerId, string occasionKey, int year, string channel, CancellationToken cancellationToken = default);
-    Task CompleteOccasionAsync(long customerId, string occasionKey, int year, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default);
+    Task CompleteOccasionAsync(long customerId, string occasionKey, int year, string channel, string destination, string messageBody, NotificationResult result, MessageMeta meta, CancellationToken cancellationToken = default);
 }

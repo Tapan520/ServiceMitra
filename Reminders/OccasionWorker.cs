@@ -96,7 +96,8 @@ public sealed class OccasionWorker : BackgroundService
             // Without its own account a shop's WhatsApp is skipped, unclaimed, so it can still go out later today.
             var whatsAppReady = job.OwnerUserId == 0 || testMode
                 || await accounts.GetAsync(job.OwnerUserId, cancellationToken) is { IsActive: true };
-            var audience = allCustomers.Where(c => (c.OwnerUserId ?? 0) == job.OwnerUserId && job.IsDue(c));
+            // Greetings are promotional: only customers who agreed.
+            var audience = allCustomers.Where(c => (c.OwnerUserId ?? 0) == job.OwnerUserId && c.MarketingConsent && job.IsDue(c));
 
             foreach (var customer in audience)
             {
@@ -121,7 +122,7 @@ public sealed class OccasionWorker : BackgroundService
                     var sent = await messenger.SendAsync(customer, channel, template, values, cancellationToken);
                     await messaging.CompleteOccasionAsync(
                         customer.Id, job.Key, today.Year, channel, sent.Destination, sent.MessageBody,
-                        sent.Result.Success, sent.Result.ProviderMessageId, sent.Result.Error, cancellationToken);
+                        sent.Result, sent.Meta, cancellationToken);
                 }
             }
         }

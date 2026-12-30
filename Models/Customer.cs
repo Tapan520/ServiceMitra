@@ -14,5 +14,9 @@ public sealed class Customer
     public DateTime? DateOfBirth { get; set; }
     public DateTime? AnniversaryDate { get; set; }
     public bool WhatsAppOptOut { get; set; }
+    /// <summary>Agreed to receive offers and greetings. Bills and service reminders do not need it.</summary>
+    public bool MarketingConsent { get; set; }
+    public DateTime? MarketingConsentUtc { get; set; }
+    public string? MarketingConsentSource { get; set; }
     public DateTime CreatedUtc { get; set; }
 }

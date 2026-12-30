@@ -1,6 +1,7 @@
 using MySqlConnector;
 using ServiceMitra.Data;
 using ServiceMitra.Models;
+using ServiceMitra.Notifications;
 
 namespace ServiceMitra.Repositories;
 
@@ -151,31 +152,36 @@ WHERE customer_id = @customer AND occasion_key = @key AND occasion_year = @year 
         return retried == 1;
     }
 
-    public async Task CompleteOccasionAsync(long customerId, string occasionKey, int year, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default)
+    public async Task CompleteOccasionAsync(long customerId, string occasionKey, int year, string channel, string destination, string messageBody, NotificationResult result, MessageMeta meta, CancellationToken cancellationToken = default)
     {
-        var status = success ? "sent" : "failed";
-        var shortError = error is { Length: > 500 } ? error[..500] : error;
+        var shortError = result.Error is { Length: > 500 } ? result.Error[..500] : result.Error;
 
+        // A blocked greeting uses up its retries: trying again in 30 minutes would only fail again.
         await ExecuteAsync(
-            @"UPDATE occasion_dispatch_log SET status = @status, error = @error, updated_utc = UTC_TIMESTAMP()
-WHERE customer_id = @customer AND occasion_key = @key AND occasion_year = @year AND channel = @channel;
-
-INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
-VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @error);",
+            @"UPDATE occasion_dispatch_log
+SET status = @status, error = @error, attempts = IF(@blocked, 3, attempts), updated_utc = UTC_TIMESTAMP()
+WHERE customer_id = @customer AND occasion_key = @key AND occasion_year = @year AND channel = @channel;",
             cancellationToken,
             ("@customer", customerId), ("@key", occasionKey), ("@year", year), ("@channel", channel),
-            ("@status", status), ("@error", shortError), ("@destination", destination), ("@body", messageBody),
-            ("@providerId", providerMessageId));
+            ("@status", result.Success ? "sent" : "failed"), ("@error", shortError), ("@blocked", result.Blocked));
+
+        await LogOutboundAsync(customerId, channel, destination, messageBody, result,
+            meta with { Source = $"occasion:{occasionKey}:{year}" }, cancellationToken);
     }
 
-    public Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, bool success, string? providerMessageId, string? error, CancellationToken cancellationToken = default) =>
+    public Task LogOutboundAsync(long customerId, string channel, string destination, string messageBody, NotificationResult result, MessageMeta meta, CancellationToken cancellationToken = default) =>
         ExecuteAsync(
-            @"INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error)
-VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @error);",
+            @"INSERT INTO outbound_messages (schedule_id, customer_id, channel, destination, message_body, status, provider_message_id, error,
+                               template_id, template_params, promotional, subject, source)
+VALUES (NULL, @customer, @channel, @destination, @body, @status, @providerId, @error,
+        @templateId, @params, @promotional, @subject, @source);",
             cancellationToken,
             ("@customer", customerId), ("@channel", channel), ("@destination", destination), ("@body", messageBody),
-            ("@status", success ? "sent" : "failed"), ("@providerId", providerMessageId),
-            ("@error", error is { Length: > 500 } ? error[..500] : error));
+            ("@status", result.Success ? "sent" : "failed"), ("@providerId", result.ProviderMessageId),
+            ("@error", result.Error is { Length: > 500 } ? result.Error[..500] : result.Error),
+            ("@templateId", meta.TemplateId),
+            ("@params", meta.Parameters is null ? null : System.Text.Json.JsonSerializer.Serialize(meta.Parameters)),
+            ("@promotional", meta.Promotional), ("@subject", meta.Subject), ("@source", meta.Source));
 
     private static MessageTemplate MapTemplate(MySqlDataReader r) => new()
     {

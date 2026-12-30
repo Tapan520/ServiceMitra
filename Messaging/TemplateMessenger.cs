@@ -3,7 +3,7 @@ using ServiceMitra.Notifications;
 
 namespace ServiceMitra.Messaging;
 
-public sealed record TemplateSendResult(NotificationResult Result, string Destination, string MessageBody);
+public sealed record TemplateSendResult(NotificationResult Result, string Destination, string MessageBody, MessageMeta Meta);
 
 public interface ITemplateMessenger
 {
@@ -21,8 +21,11 @@ public sealed class TemplateMessenger : ITemplateMessenger
     private readonly IEmailSender _emailSender;
     private readonly ISmsSender _smsSender;
 
-    public TemplateMessenger(IWhatsAppSender whatsAppSender, IEmailSender emailSender, ISmsSender smsSender)
+    private readonly IMessageGate _gate;
+
+    public TemplateMessenger(IMessageGate gate, IWhatsAppSender whatsAppSender, IEmailSender emailSender, ISmsSender smsSender)
     {
+        _gate = gate;
         _whatsAppSender = whatsAppSender;
         _emailSender = emailSender;
         _smsSender = smsSender;
@@ -38,29 +41,33 @@ public sealed class TemplateMessenger : ITemplateMessenger
         var parameters = TemplateRenderer.BuildParameters(template, values);
         var body = TemplateRenderer.Render(template.BodyText, parameters);
 
+        // Offers and greetings need the customer's agreement; bills and service reminders do not.
+        var meta = new MessageMeta(template.Id, parameters.ToArray(), OccasionTypes.Broadcast.Contains(template.OccasionType), template.EmailSubject ?? template.DisplayName);
+
         string destination;
-        NotificationResult result;
+        Func<Task<NotificationResult>> send;
 
         switch (channel.Trim().ToLowerInvariant())
         {
             case "email":
                 destination = customer.Email ?? string.Empty;
-                result = await _emailSender.SendAsync(destination, template.EmailSubject ?? template.DisplayName, body, cancellationToken);
+                send = () => _emailSender.SendAsync(destination, template.EmailSubject ?? template.DisplayName, body, cancellationToken);
                 break;
             case "sms":
                 destination = customer.PhoneNumber ?? string.Empty;
-                result = await _smsSender.SendAsync(destination, body, cancellationToken);
+                send = () => _smsSender.SendAsync(destination, body, cancellationToken);
                 break;
             case "whatsapp":
                 destination = customer.WhatsAppNumber ?? string.Empty;
-                result = await _whatsAppSender.SendTemplateAsync(customer.OwnerUserId ?? 0, destination, template.MetaTemplateName, template.LanguageCode, parameters, cancellationToken);
+                send = () => _whatsAppSender.SendTemplateAsync(customer.OwnerUserId ?? 0, destination, template.MetaTemplateName, template.LanguageCode, parameters, cancellationToken);
                 break;
             default:
                 destination = string.Empty;
-                result = NotificationResult.Fail($"Unsupported channel '{channel}'.");
+                send = () => Task.FromResult(NotificationResult.Fail($"Unsupported channel '{channel}'."));
                 break;
         }
 
-        return new TemplateSendResult(result, destination, body);
+        var result = await _gate.SendAsync(customer.Id, channel, meta.Promotional, send, cancellationToken);
+        return new TemplateSendResult(result, destination, body, meta);
     }
 }

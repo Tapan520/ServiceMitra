@@ -60,10 +60,10 @@ public sealed class UsersModel : PageModel
     public int LogPageSize { get; set; } = DefaultPageSize;
 
     [BindProperty(SupportsGet = true)]
-    public string UserSort { get; set; } = "created";
+    public string? UserSort { get; set; } = "created";
 
     [BindProperty(SupportsGet = true)]
-    public string UserSortDir { get; set; } = "desc";
+    public string? UserSortDir { get; set; } = "desc";
 
     [BindProperty]
     public CreateUserInput Input { get; set; } = new()
