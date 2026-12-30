@@ -10,7 +10,8 @@
 }
 
 <h2 class="page-title">Customers</h2>
-<p class="page-subtitle mb-4">Add and manage your service customer base.</p>
+<p class="page-subtitle mb-2">Add and manage your service customer base.</p>
+<p class="mb-4"><a asp-page="/Customers/Import" class="btn btn-outline-primary btn-sm">Import from CSV</a></p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {

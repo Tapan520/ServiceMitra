@@ -50,6 +50,38 @@ public sealed class LoginModel : PageModel
             return Page();
         }
 
+        var gate = LoginThrottle.GateFor(Input.Email);
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            var failures = await _userAuthRepository.CountRecentFailuresAsync(
+                Input.Email, HttpContext.ClientAddress(), LoginThrottle.WindowMinutes, cancellationToken);
+            if (LoginThrottle.IsLocked(failures))
+            {
+                await _userAuthRepository.AddAccessLogAsync(new AppUserAccessLogWrite
+                {
+                    Email = Input.Email.Trim(),
+                    EventType = "LoginBlocked",
+                    IsSuccess = false,
+                    Message = "Too many failed attempts.",
+                    IpAddress = HttpContext.ClientAddress(),
+                    UserAgent = Request.Headers.UserAgent.ToString()
+                }, cancellationToken);
+
+                ModelState.AddModelError(string.Empty, $"Too many failed attempts. Try again in {LoginThrottle.WindowMinutes} minutes.");
+                return Page();
+            }
+
+            return await SignInAsync(cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<IActionResult> SignInAsync(CancellationToken cancellationToken)
+    {
         var user = await _userAuthRepository.GetByEmailAsync(Input.Email, cancellationToken);
         if (user is null || !_passwordHasher.Verify(Input.Password, user.PasswordHash))
         {
@@ -60,7 +92,7 @@ public sealed class LoginModel : PageModel
                 EventType = "Login",
                 IsSuccess = false,
                 Message = "Invalid email or password.",
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.ClientAddress(),
                 UserAgent = Request.Headers.UserAgent.ToString()
             }, cancellationToken);
 
@@ -77,7 +109,7 @@ public sealed class LoginModel : PageModel
                 EventType = "Login",
                 IsSuccess = false,
                 Message = "Account is inactive.",
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.ClientAddress(),
                 UserAgent = Request.Headers.UserAgent.ToString()
             }, cancellationToken);
 
@@ -94,7 +126,7 @@ public sealed class LoginModel : PageModel
                 EventType = "Login",
                 IsSuccess = false,
                 Message = "Account is pending approval.",
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.ClientAddress(),
                 UserAgent = Request.Headers.UserAgent.ToString()
             }, cancellationToken);
 
@@ -111,7 +143,7 @@ public sealed class LoginModel : PageModel
                 EventType = "Login",
                 IsSuccess = false,
                 Message = "Account registration was rejected.",
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+                IpAddress = HttpContext.ClientAddress(),
                 UserAgent = Request.Headers.UserAgent.ToString()
             }, cancellationToken);
 
@@ -124,7 +156,8 @@ public sealed class LoginModel : PageModel
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Role, user.RoleName)
+            new(ClaimTypes.Role, user.RoleName),
+            new(PasswordStamp.ClaimType, PasswordStamp.From(user.PasswordHash))
         };
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
@@ -150,7 +183,7 @@ public sealed class LoginModel : PageModel
             EventType = "Login",
             IsSuccess = true,
             Message = "Login successful.",
-            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+            IpAddress = HttpContext.ClientAddress(),
             UserAgent = Request.Headers.UserAgent.ToString()
         }, cancellationToken);
 

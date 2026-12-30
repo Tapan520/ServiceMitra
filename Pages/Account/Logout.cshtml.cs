@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ServiceMitra.Models.Auth;
 using ServiceMitra.Repositories;
+using ServiceMitra.Security;
 
 namespace ServiceMitra.Pages.Account;
 
@@ -28,7 +29,7 @@ public sealed class LogoutModel : PageModel
             EventType = "Logout",
             IsSuccess = true,
             Message = "Logout successful.",
-            IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString(),
+            IpAddress = HttpContext.ClientAddress(),
             UserAgent = Request.Headers.UserAgent.ToString()
         }, cancellationToken);
 

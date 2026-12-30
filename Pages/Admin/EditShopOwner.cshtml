@@ -1,0 +1,59 @@
+@page "{id:long}"
+@model ServiceMitra.Pages.Admin.EditShopOwnerModel
+@{
+    ViewData["Title"] = "Edit Shop Owner";
+}
+
+<h2 class="page-title">Edit Shop Owner</h2>
+<p class="page-subtitle mb-4">Update the owner's details and shop name. Leave the password blank to keep it.</p>
+
+<div class="card sr-card mb-4">
+    <div class="card-body">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Input.FullName" class="form-label"></label>
+                    <input asp-for="Input.FullName" class="form-control" />
+                    <span asp-validation-for="Input.FullName" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.Email" class="form-label"></label>
+                    <input asp-for="Input.Email" class="form-control" />
+                    <span asp-validation-for="Input.Email" class="text-danger"></span>
+                    <div class="form-text">The owner signs in with this email.</div>
+                </div>
+
+                @for (var i = 0; i < Model.Input.Shops.Count; i++)
+                {
+                    <div class="col-md-6">
+                        <input type="hidden" asp-for="Input.Shops[i].Id" />
+                        <label asp-for="Input.Shops[i].Name" class="form-label">Shop Name</label>
+                        <input asp-for="Input.Shops[i].Name" class="form-control" />
+                        <span asp-validation-for="Input.Shops[i].Name" class="text-danger"></span>
+                    </div>
+                }
+
+                <div class="col-md-6">
+                    <label asp-for="Input.NewPassword" class="form-label"></label>
+                    <input asp-for="Input.NewPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Input.NewPassword" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Input.ConfirmPassword" class="form-label"></label>
+                    <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <a asp-page="/Admin/Users" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

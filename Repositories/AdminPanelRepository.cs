@@ -186,6 +186,18 @@ SELECT LAST_INSERT_ID();";
         return Convert.ToInt64(id);
     }
 
+    public async Task RenameShopAsync(long shopId, string shopName, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE shops SET shop_name = @shopName WHERE id = @shopId;";
+        cmd.Parameters.AddWithValue("@shopName", shopName);
+        cmd.Parameters.AddWithValue("@shopId", shopId);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task AssignShopAdminAsync(long shopId, long adminUserId, CancellationToken cancellationToken = default)
     {
         const string sql = @"

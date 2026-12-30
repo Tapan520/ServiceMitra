@@ -1,14 +1,83 @@
-﻿@page
+@page
 @model PrivacyModel
 @{
     ViewData["Title"] = "Privacy Policy";
 }
 
 <h1 class="page-title">@ViewData["Title"]</h1>
-<p class="page-subtitle mb-4">How customer and messaging data are collected, stored, and processed.</p>
+<p class="page-subtitle mb-4">Last updated 30 December 2026</p>
 
 <div class="card sr-card">
     <div class="card-body">
-        <p class="mb-0">Use this page to detail your site's privacy policy.</p>
+        <p>ServiceMitra is run by @Model.BusinessName. Shops use it to keep customer and billing records and to send
+           bills, service reminders, greetings and offers by WhatsApp, SMS or email. This page covers the website and
+           the Android app.</p>
+
+        <h2 class="h5">Who is responsible</h2>
+        <p>A shop decides which of its customers' details to record and what to send them. We store and process that
+           information for the shop. For the accounts of shop owners and administrators, we are responsible ourselves.</p>
+
+        <h2 class="h5">What we keep</h2>
+        <ul>
+            <li><strong>Shop users:</strong> name, email, a scrambled (hashed) password, shop name, and sign-in records
+                including IP address and browser or device type.</li>
+            <li><strong>Shop customers:</strong> name, phone and WhatsApp numbers, email, type of service, interests,
+                date of birth, anniversary, and whether they have opted out of WhatsApp.</li>
+            <li><strong>Business records:</strong> bills, service orders, reminders, messages sent, their delivery status,
+                and replies received on WhatsApp.</li>
+            <li><strong>Messaging set-up:</strong> each shop's WhatsApp account identifiers and access keys, stored encrypted.</li>
+        </ul>
+
+        <h2 class="h5">Why we use it</h2>
+        <p>To run the service: signing users in, keeping the shop's records, sending the messages the shop asks for or
+           schedules, showing delivery results and protecting accounts. We do not sell personal information.</p>
+
+        <h2 class="h5">Who else receives it</h2>
+        <ul>
+            <li>Meta (WhatsApp), when a message is sent or received on WhatsApp.</li>
+            <li>The SMS and email providers, when a message is sent by SMS or email.</li>
+            <li>Our hosting provider, which stores the application and its database. These services may process data
+                outside India.</li>
+            <li>Google Fonts, which receives your IP address when a page loads its typeface.</li>
+            <li>Authorities, where the law requires it.</li>
+        </ul>
+
+        <h2 class="h5">Cookies and device storage</h2>
+        <p>We use cookies needed to keep you signed in and to protect forms, and remember your light or dark theme on your
+           device. We do not use advertising or tracking cookies. The Android app does not read your contacts, location,
+           camera or messages. It saves a file to your device when you download one.</p>
+
+        <h2 class="h5">How long we keep it</h2>
+        <p>Records are kept while the shop uses the service, or until a deletion request is completed. Some records may be
+           kept longer where the law requires it, and copies may remain in backups for a limited time.</p>
+
+        <h2 class="h5">Your choices and rights</h2>
+        <ul>
+            <li>Reply <strong>STOP</strong> to a shop's WhatsApp message to stop WhatsApp messages from that shop.</li>
+            <li>Ask the shop, or us, to stop SMS or email messages.</li>
+            <li>Ask to see, correct or delete your information, or withdraw consent.</li>
+            <li>Raise a complaint with us. You may also have the right to complain to the Data Protection Board of India.</li>
+        </ul>
+
+        <h2 class="h5">Children</h2>
+        <p>Accounts are for adults running a business. Shops must not record a child's details without a parent's or
+           guardian's permission.</p>
+
+        <h2 class="h5">Security</h2>
+        <p>Passwords are hashed, access is limited by role, and WhatsApp access keys are encrypted. No system is completely
+           secure. If a breach affects your information, we will tell you and the authorities as the law requires.</p>
+
+        <h2 class="h5">Contact and changes</h2>
+        <p class="mb-0">
+            @if (!string.IsNullOrWhiteSpace(Model.ContactEmail))
+            {
+                <span>Write to <a href="mailto:@Model.ContactEmail">@Model.ContactEmail</a>@(string.IsNullOrWhiteSpace(Model.Address) ? "" : $" or {Model.Address}").</span>
+            }
+            else
+            {
+                <span>Contact the shop that messaged you, or your ServiceMitra administrator.</span>
+            }
+            We will post any changes to this policy on this page.
+        </p>
     </div>
 </div>

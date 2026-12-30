@@ -65,6 +65,7 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <span class="badge text-bg-light text-dark sr-user-badge">@User.Identity.Name</span>
+                            <a asp-page="/Account/ChangePassword" class="btn btn-sm btn-outline-light">Change password</a>
                             <form method="post" asp-page="/Account/Logout" class="d-inline">
                                 <button type="submit" class="btn btn-sm btn-outline-light">Logout</button>
                             </form>
