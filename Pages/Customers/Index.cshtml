@@ -130,7 +130,20 @@
                     <td>@customer.ServiceType</td>
                     <td>@customer.Interests</td>
                     <td>
-                        <a asp-page="/Customers/Edit" asp-route-id="@customer.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        <div class="d-flex gap-1 flex-wrap">
+                            <a asp-page="/Customers/Edit" asp-route-id="@customer.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <form method="post"
+                                  asp-page-handler="Delete"
+                                  asp-route-id="@customer.Id"
+                                  asp-route-page="@Model.PageNumber"
+                                  asp-route-customerSort="@Model.CustomerSort"
+                                  asp-route-customerSortDir="@Model.CustomerSortDir"
+                                  class="d-inline">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Delete this customer? This cannot be undone.');">Delete</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
             }

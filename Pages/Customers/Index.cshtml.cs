@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using MySqlConnector;
 using ServiceMitra.Models;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
@@ -69,6 +70,45 @@ public sealed class IndexModel : PageModel
         StatusMessage = "Customer created.";
 
         return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostDeleteAsync(long id, int page = 1, string? customerSort = null, string? customerSortDir = null, CancellationToken cancellationToken = default)
+    {
+        var sort = Normalize(customerSort) ?? CustomerSort;
+        var sortDir = string.IsNullOrWhiteSpace(customerSortDir)
+            ? CustomerSortDir
+            : NormalizeSortDirection(customerSortDir);
+
+        var customer = await _customerRepository.GetByIdAsync(id, CurrentOwnerUserId, cancellationToken);
+        if (customer is null)
+        {
+            StatusMessage = "Customer not found.";
+            return RedirectToPage(new
+            {
+                page = Math.Max(1, page),
+                CustomerSort = sort,
+                CustomerSortDir = sortDir
+            });
+        }
+
+        try
+        {
+            var deleted = await _customerRepository.DeleteAsync(id, CurrentOwnerUserId, cancellationToken);
+            StatusMessage = deleted > 0
+                ? $"Customer '{customer.FullName}' deleted."
+                : "Customer not found.";
+        }
+        catch (MySqlException ex) when (ex.Number == 1451)
+        {
+            StatusMessage = "Cannot delete customer because related records exist (bills, reminders, orders, or message logs).";
+        }
+
+        return RedirectToPage(new
+        {
+            page = Math.Max(1, page),
+            CustomerSort = sort,
+            CustomerSortDir = sortDir
+        });
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)

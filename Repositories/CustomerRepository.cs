@@ -192,6 +192,33 @@ WHERE id = @id";
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    public async Task<int> DeleteAsync(long id, long? ownerUserId = null, CancellationToken cancellationToken = default)
+    {
+        var sql = @"
+DELETE FROM customers
+WHERE id = @id";
+
+        if (ownerUserId.HasValue)
+        {
+            sql += "\n  AND owner_user_id = @ownerUserId";
+        }
+
+        sql += ";";
+
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@id", id);
+        if (ownerUserId.HasValue)
+        {
+            cmd.Parameters.AddWithValue("@ownerUserId", ownerUserId.Value);
+        }
+
+        return await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task<int> OptOutWhatsAppAsync(long ownerUserId, string fromNumber, CancellationToken cancellationToken = default)
     {
         // Also matches numbers saved without the 91 country code.

@@ -1,16 +1,33 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The Android wrapper in android-app/ is not part of the web app. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);android-app/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);android-app/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="tests\ServiceMitra.Tests\GlobalUsings.cs" />
+    <Compile Include="tests\ServiceMitra.Tests\Messaging\ShopAccessTests.cs" />
+    <Compile Include="tests\ServiceMitra.Tests\Notifications\CustomerMessageServiceTests.cs" />
+    <Compile Include="tests\ServiceMitra.Tests\Security\LoginThrottleTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="tests\ServiceMitra.Tests\ServiceMitra.Tests.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
     <PackageReference Include="QuestPDF" Version="2024.7.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests\**\*.cs" />
+    <EmbeddedResource Remove="tests\**\*" />
+    <None Remove="tests\**\*" />
   </ItemGroup>
 
 </Project>
