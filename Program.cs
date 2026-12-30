@@ -25,6 +25,7 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Account/Register");
     options.Conventions.AllowAnonymousToPage("/Account/AccessDenied");
     options.Conventions.AllowAnonymousToPage("/Error");
+    options.Conventions.AllowAnonymousToPage("/Privacy");
 
     options.Conventions.AuthorizeFolder("/Customers", "OperatorAccess");
     options.Conventions.AuthorizeFolder("/Invoices", "OperatorAccess");
@@ -55,7 +56,9 @@ builder.Services
             if (user is null
                 || !user.IsActive
                 || !string.Equals(user.ApprovalStatus, UserApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase)
-                || context.Principal?.IsInRole(user.RoleName) != true)
+                || context.Principal?.IsInRole(user.RoleName) != true
+                || context.Principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value != user.Id.ToString()
+                || context.Principal.FindFirst(PasswordStamp.ClaimType)?.Value != PasswordStamp.From(user.PasswordHash))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

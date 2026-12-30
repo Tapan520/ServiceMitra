@@ -167,6 +167,10 @@ else
                 @if (Model.CanManage(user))
                 {
                     <div class="d-flex gap-1 flex-wrap">
+                        @if (Model.CanEdit(user))
+                        {
+                            <a asp-page="/Admin/EditShopOwner" asp-route-id="@user.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        }
                         @if (!string.Equals(user.ApprovalStatus, "Approved", StringComparison.OrdinalIgnoreCase))
                         {
                             <form method="post" asp-page-handler="Approve" class="d-inline">

@@ -3,6 +3,8 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ServiceMitra.Messaging;
+using ServiceMitra.Models.Admin;
 using ServiceMitra.Models.Auth;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
@@ -19,8 +21,12 @@ public sealed class UsersModel : PageModel
     private readonly IUserAuthRepository _userAuthRepository;
     private readonly IPasswordHasher _passwordHasher;
 
-    public UsersModel(IUserAuthRepository userAuthRepository, IPasswordHasher passwordHasher)
+    private readonly IAdminPanelRepository _adminPanelRepository;
+    private IReadOnlyList<ShopItem> _shops = [];
+
+    public UsersModel(IUserAuthRepository userAuthRepository, IPasswordHasher passwordHasher, IAdminPanelRepository adminPanelRepository)
     {
+        _adminPanelRepository = adminPanelRepository;
         _userAuthRepository = userAuthRepository;
         _passwordHasher = passwordHasher;
     }
@@ -135,7 +141,7 @@ public sealed class UsersModel : PageModel
             return NotFound();
         }
 
-        if (!CanManage(target))
+        if (!await CanManageAsync(target, cancellationToken))
         {
             return Forbid();
         }
@@ -159,7 +165,7 @@ public sealed class UsersModel : PageModel
             return NotFound();
         }
 
-        if (!CanManage(target))
+        if (!await CanManageAsync(target, cancellationToken))
         {
             return Forbid();
         }
@@ -183,7 +189,7 @@ public sealed class UsersModel : PageModel
             return NotFound();
         }
 
-        if (!CanManage(target))
+        if (!await CanManageAsync(target, cancellationToken))
         {
             return Forbid();
         }
@@ -201,7 +207,7 @@ public sealed class UsersModel : PageModel
             return NotFound();
         }
 
-        if (!CanManage(target))
+        if (!await CanManageAsync(target, cancellationToken))
         {
             return Forbid();
         }
@@ -247,6 +253,7 @@ public sealed class UsersModel : PageModel
     {
         var users = await _userAuthRepository.GetUsersAsync(cancellationToken);
         Users = SortUsers(users);
+        _shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
 
         if (IsSuperAdmin)
         {
@@ -273,6 +280,16 @@ public sealed class UsersModel : PageModel
         }
     }
 
+    public bool CanEdit(AppUserListItem target) =>
+        target.RoleName == AppRoles.ShopOwner && CanManage(target);
+
+    // Form posts arrive before the page is loaded, so read the shops before checking permission.
+    private async Task<bool> CanManageAsync(AppUserListItem target, CancellationToken cancellationToken)
+    {
+        _shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
+        return CanManage(target);
+    }
+
     public bool CanManage(AppUserListItem target)
     {
         if (string.Equals(target.RoleName, AppRoles.SuperAdmin, StringComparison.OrdinalIgnoreCase))
@@ -285,8 +302,10 @@ public sealed class UsersModel : PageModel
             return target.RoleName is AppRoles.Admin or AppRoles.ShopOwner or AppRoles.Customer;
         }
 
-        return IsAdmin && (string.Equals(target.RoleName, AppRoles.ShopOwner, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(target.RoleName, AppRoles.Customer, StringComparison.OrdinalIgnoreCase));
+        // Customer logins belong to no shop. A shop owner must not have a shop under another Admin.
+        return IsAdmin && (string.Equals(target.RoleName, AppRoles.Customer, StringComparison.OrdinalIgnoreCase)
+            || (string.Equals(target.RoleName, AppRoles.ShopOwner, StringComparison.OrdinalIgnoreCase)
+                && User.CanEditShopOwner(target.Id, _shops)));
     }
 
     public async Task<IActionResult> OnGetExportLogsCsvAsync(CancellationToken cancellationToken)

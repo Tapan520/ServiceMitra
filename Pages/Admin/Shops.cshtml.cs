@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using ServiceMitra.Messaging;
 using ServiceMitra.Models.Admin;
 using ServiceMitra.Repositories;
+using ServiceMitra.Security;
 
 namespace ServiceMitra.Pages.Admin;
 
@@ -34,8 +36,22 @@ public sealed class ShopsModel : PageModel
         await LoadAsync(cancellationToken);
     }
 
+    public bool IsSuperAdmin => User.IsInRole(AppRoles.SuperAdmin);
+
     public async Task<IActionResult> OnPostCreateAsync(CancellationToken cancellationToken)
     {
+        // An Admin creates shops only for themselves, and not for another Admin's shop owner.
+        if (!IsSuperAdmin)
+        {
+            Input.AdminUserId = User.UserId() ?? 0;
+
+            var shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
+            if (Input.ShopOwnerUserId > 0 && !User.CanEditShopOwner(Input.ShopOwnerUserId, shops))
+            {
+                ModelState.AddModelError("Input.ShopOwnerUserId", "This shop owner is managed by another Admin.");
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             await LoadAsync(cancellationToken);
@@ -54,6 +70,11 @@ public sealed class ShopsModel : PageModel
 
     public async Task<IActionResult> OnPostAssignAdminAsync(long shopId, long adminUserId, CancellationToken cancellationToken)
     {
+        if (!IsSuperAdmin)
+        {
+            return Forbid();
+        }
+
         if (shopId <= 0 || adminUserId <= 0)
         {
             StatusMessage = "Invalid shop or admin selection.";
@@ -75,6 +96,16 @@ public sealed class ShopsModel : PageModel
         ShopOwnerOptions.AddRange(owners.Select(x => new SelectListItem(x.DisplayName, x.Id.ToString())));
 
         Shops = await _adminPanelRepository.GetShopsAsync(cancellationToken);
+
+        if (!IsSuperAdmin)
+        {
+            var me = User.UserId()?.ToString();
+            AdminOptions = AdminOptions.Where(x => x.Value == me).ToList();
+            ShopOwnerOptions = ShopOwnerOptions
+                .Where(x => x.Value == "0" || User.CanEditShopOwner(long.Parse(x.Value), Shops))
+                .ToList();
+        }
+
         Performances = await _adminPanelRepository.GetAdminPerformanceAsync(cancellationToken);
     }
 

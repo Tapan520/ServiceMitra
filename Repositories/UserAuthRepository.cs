@@ -246,6 +246,64 @@ LIMIT @maxRows;";
         return await ReadAccessLogsAsync(command, cancellationToken);
     }
 
+    public async Task UpdatePasswordHashAsync(long userId, string passwordHash, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE app_users SET password_hash = @passwordHash WHERE id = @userId;";
+        command.Parameters.AddWithValue("@passwordHash", passwordHash);
+        command.Parameters.AddWithValue("@userId", userId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task UpdateUserProfileAsync(long userId, string fullName, string email, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE app_users SET full_name = @fullName, email = @email WHERE id = @userId;";
+        command.Parameters.AddWithValue("@fullName", fullName);
+        command.Parameters.AddWithValue("@email", email);
+        command.Parameters.AddWithValue("@userId", userId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<(int FromAddress, int Total)> CountRecentFailuresAsync(
+        string email,
+        string address,
+        int minutes,
+        CancellationToken cancellationToken = default)
+    {
+        // A successful login, password change or reset by an Admin starts the count again.
+        const string sql = @"
+SELECT CAST(COALESCE(SUM(CASE WHEN ip_address = @address THEN 1 ELSE 0 END), 0) AS SIGNED) AS from_address,
+       COUNT(1) AS total
+FROM app_user_access_logs
+WHERE email = @email
+  AND is_success = 0
+  AND event_type IN ('Login', 'PasswordChange')
+  AND created_utc > DATE_SUB(NOW(), INTERVAL @minutes MINUTE)
+  AND id > COALESCE((SELECT MAX(id) FROM app_user_access_logs
+                     WHERE email = @email AND is_success = 1
+                       AND event_type IN ('Login', 'PasswordChange', 'OwnerUpdated')), 0);";
+
+        await using var connection = _connectionFactory.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@email", email.Trim());
+        command.Parameters.AddWithValue("@address", address);
+        command.Parameters.AddWithValue("@minutes", minutes);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await reader.ReadAsync(cancellationToken);
+        return ((int)reader.GetInt64("from_address"), (int)reader.GetInt64("total"));
+    }
+
     public async Task<int> DeleteAccessLogsAsync(AppUserAccessLogQuery query, CancellationToken cancellationToken = default)
     {
         await using var connection = _connectionFactory.CreateConnection();

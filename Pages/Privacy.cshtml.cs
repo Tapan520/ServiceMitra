@@ -1,20 +1,19 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ServiceMitra.Pages
 {
     public class PrivacyModel : PageModel
     {
-        private readonly ILogger<PrivacyModel> _logger;
+        private readonly IConfiguration _configuration;
 
-        public PrivacyModel(ILogger<PrivacyModel> logger)
+        public PrivacyModel(IConfiguration configuration)
         {
-            _logger = logger;
+            _configuration = configuration;
         }
 
-        public void OnGet()
-        {
-        }
+        // Set Privacy__BusinessName, Privacy__ContactEmail and Privacy__Address on the server.
+        public string BusinessName => _configuration["Privacy:BusinessName"] ?? "ServiceMitra";
+        public string? ContactEmail => _configuration["Privacy:ContactEmail"];
+        public string? Address => _configuration["Privacy:Address"];
     }
-
 }

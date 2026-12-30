@@ -33,6 +33,7 @@
                 <div class="col-md-4">
                     <label asp-for="Input.ShopOwnerUserId" class="form-label"></label>
                     <select asp-for="Input.ShopOwnerUserId" asp-items="Model.ShopOwnerOptions" class="form-select"></select>
+                    <span asp-validation-for="Input.ShopOwnerUserId" class="text-danger"></span>
                 </div>
             </div>
 
@@ -53,7 +54,10 @@
             <th>Admin</th>
             <th>Shop Owner User</th>
             <th>Created</th>
-            <th>Reassign</th>
+            @if (Model.IsSuperAdmin)
+            {
+                <th>Reassign</th>
+            }
         </tr>
     </thead>
     <tbody>
@@ -64,18 +68,21 @@
             <td>@shop.AdminName</td>
             <td>@(shop.ShopOwnerName ?? "-")</td>
             <td>@shop.CreatedUtc.ToString("dd MMM yyyy")</td>
-            <td>
-                <form method="post" asp-page-handler="AssignAdmin" class="d-flex gap-2">
-                    <input type="hidden" name="shopId" value="@shop.Id" />
-                    <select name="adminUserId" class="form-select form-select-sm">
-                        @foreach (var option in Model.AdminOptions)
-                        {
-                            <option value="@option.Value" selected="@(option.Value == shop.AdminUserId.ToString())">@option.Text</option>
-                        }
-                    </select>
-                    <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
-                </form>
-            </td>
+            @if (Model.IsSuperAdmin)
+            {
+                <td>
+                    <form method="post" asp-page-handler="AssignAdmin" class="d-flex gap-2">
+                        <input type="hidden" name="shopId" value="@shop.Id" />
+                        <select name="adminUserId" class="form-select form-select-sm">
+                            @foreach (var option in Model.AdminOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Value == shop.AdminUserId.ToString())">@option.Text</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+                    </form>
+                </td>
+            }
         </tr>
     }
     </tbody>
