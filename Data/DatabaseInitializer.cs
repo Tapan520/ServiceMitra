@@ -594,6 +594,20 @@ WHERE approval_status IS NULL OR approval_status = '';";
             "ALTER TABLE outbound_messages ADD COLUMN resent_utc DATETIME NULL;",
             cancellationToken);
 
+        await EnsureColumnExistsAsync(
+            connection,
+            "shop_whatsapp_accounts",
+            "provider",
+            "ALTER TABLE shop_whatsapp_accounts ADD COLUMN provider VARCHAR(10) NOT NULL DEFAULT 'meta';",
+            cancellationToken);
+
+        await EnsureColumnExistsAsync(
+            connection,
+            "shop_whatsapp_accounts",
+            "webhook_key",
+            "ALTER TABLE shop_whatsapp_accounts ADD COLUMN webhook_key VARCHAR(40) NULL;",
+            cancellationToken);
+
         await EnsureSuperAdminAsync(connection, cancellationToken);
     }
 

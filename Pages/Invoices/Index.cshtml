@@ -78,7 +78,8 @@
                 </div>
                 <div class="col-12">
                     <label asp-for="Input.Notes" class="form-label"></label>
-                    <textarea asp-for="Input.Notes" class="form-control" rows="2"></textarea>
+                    <textarea asp-for="Input.Notes" class="form-control" rows="3" placeholder="One item per line, for example: Service - Rs 300"></textarea>
+                    <span class="form-text">Sent to the customer if the shop's bill message includes the bill details.</span>
                     <span asp-validation-for="Input.Notes" class="text-danger"></span>
                 </div>
             </div>

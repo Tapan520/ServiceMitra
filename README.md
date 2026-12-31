@@ -56,6 +56,8 @@ Each shop owner sends from their own WhatsApp Cloud API account and uses their o
 
 Tokens are encrypted with keys in `DataProtection:KeysPath` (default `App_Data/keys`). Keep that folder private, back it up and share it between servers; without it tokens must be entered again.
 
+**AOC Portal:** a shop can send through AOC Portal instead of Meta. In Shop WhatsApp choose AOC Portal and enter the From number and API key, then add its approved templates by hand in Templates. Set the webhook address shown there in AOC for delivery reports and STOP replies. The send address can be changed with `AocPortal:BaseUrl`.
+
 Customers without a shop owner use the platform account in Admin Settings. Customers who reply STOP are opted out. Occasion times use `Messaging:TimeZone`. The mobile greeting API still sends free text, which Meta delivers only within 24 hours of the customer's last message.
 
 ## Prerequisites

@@ -6,7 +6,7 @@ namespace ServiceMitra.Messaging;
 
 public interface IBillSender
 {
-    Task<NotificationResult> SendAsync(Customer customer, string channel, string? billNumber, decimal amount, DateTime serviceDate, string? customMessage, CancellationToken cancellationToken = default);
+    Task<NotificationResult> SendAsync(Customer customer, string channel, string? billNumber, decimal amount, DateTime serviceDate, string? customMessage, string? details, CancellationToken cancellationToken = default);
 }
 
 public sealed class BillSender : IBillSender
@@ -22,7 +22,7 @@ public sealed class BillSender : IBillSender
         _messages = messages;
     }
 
-    public async Task<NotificationResult> SendAsync(Customer customer, string channel, string? billNumber, decimal amount, DateTime serviceDate, string? customMessage, CancellationToken cancellationToken = default)
+    public async Task<NotificationResult> SendAsync(Customer customer, string channel, string? billNumber, decimal amount, DateTime serviceDate, string? customMessage, string? details, CancellationToken cancellationToken = default)
     {
         var owner = customer.OwnerUserId ?? 0;
         var isWhatsApp = channel == "whatsapp";
@@ -43,7 +43,9 @@ public sealed class BillSender : IBillSender
                 ["service_type"] = customer.ServiceType,
                 ["bill_number"] = billNumber,
                 ["amount"] = amount.ToString("0.00"),
-                ["offer"] = setting!.OfferText
+                ["offer"] = setting!.OfferText,
+                // One item per line in the bill; WhatsApp allows no line breaks inside a value.
+                ["bill_details"] = string.Join(", ", (details ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             };
             var sent = await _templates.SendAsync(customer, channel, template, values, cancellationToken);
             await _repository.LogOutboundAsync(customer.Id, channel, sent.Destination, sent.MessageBody, sent.Result, sent.Meta, cancellationToken);

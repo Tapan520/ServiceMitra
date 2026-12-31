@@ -14,14 +14,17 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
     private readonly IAdminPanelRepository _adminPanelRepository;
 
     private readonly IShopWhatsAppRepository _shopAccounts;
+    private readonly string _aocUrl;
 
     public WhatsAppCloudSender(
         HttpClient httpClient,
         IOptions<WhatsAppCloudOptions> options,
         ILogger<WhatsAppCloudSender> logger,
         IAdminPanelRepository adminPanelRepository,
-        IShopWhatsAppRepository shopAccounts)
+        IShopWhatsAppRepository shopAccounts,
+        IConfiguration configuration)
     {
+        _aocUrl = configuration["AocPortal:BaseUrl"] is { Length: > 0 } url ? url : AocPortal.DefaultUrl;
         _shopAccounts = shopAccounts;
         _httpClient = httpClient;
         _options = options.Value;
@@ -37,7 +40,7 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
             ["text"] = new { preview_url = false, body = message }
         };
 
-        return PostAsync(ownerUserId, to, payload, message, cancellationToken);
+        return PostAsync(ownerUserId, to, payload, message, null, cancellationToken);
     }
 
     public Task<NotificationResult> SendTemplateAsync(long ownerUserId, string to, string templateName, string languageCode, IReadOnlyList<string> bodyParameters, CancellationToken cancellationToken = default)
@@ -52,10 +55,12 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
             ["template"] = new { name = templateName, language = new { code = languageCode }, components }
         };
 
-        return PostAsync(ownerUserId, to, payload, $"template {templateName}: {string.Join(" | ", bodyParameters)}", cancellationToken);
+        return PostAsync(ownerUserId, to, payload, $"template {templateName}: {string.Join(" | ", bodyParameters)}",
+            (templateName, languageCode, bodyParameters), cancellationToken);
     }
 
-    private async Task<NotificationResult> PostAsync(long ownerUserId, string to, Dictionary<string, object> payload, string logText, CancellationToken cancellationToken)
+    private async Task<NotificationResult> PostAsync(long ownerUserId, string to, Dictionary<string, object> payload, string logText,
+        (string Name, string Language, IReadOnlyList<string> Parameters)? template, CancellationToken cancellationToken)
     {
         var dbSettings = await _adminPanelRepository.GetIntegrationSettingsAsync(cancellationToken);
 
@@ -83,6 +88,13 @@ public sealed class WhatsAppCloudSender : IWhatsAppSender
             if (account is null || !account.IsActive)
             {
                 return NotificationResult.Fail("WhatsApp is not set up for this shop. Ask your admin.");
+            }
+
+            if (account.IsAoc)
+            {
+                return template is { } t
+                    ? await AocPortal.SendTemplateAsync(_httpClient, _aocUrl, account.AccessToken, account.PhoneNumberId, to, t.Name, t.Language, t.Parameters, cancellationToken)
+                    : NotificationResult.Fail("This shop can send approved templates only. Select one in Auto Messages.");
             }
 
             phoneNumberId = account.PhoneNumberId;

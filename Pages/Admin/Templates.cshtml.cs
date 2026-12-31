@@ -26,6 +26,9 @@ public sealed class TemplatesModel : PageModel
     public ShopWhatsAppAccount? Account { get; private set; }
     public string? MetaError { get; private set; }
 
+    /// <summary>A shop's templates are read from Meta, except with AOC Portal, where the admin copies them in.</summary>
+    public bool ChecksMeta => Shop != 0 && Account?.IsAoc != true;
+
     [BindProperty(SupportsGet = true)]
     public long Shop { get; set; }
 
@@ -81,8 +84,8 @@ public sealed class TemplatesModel : PageModel
             return Forbid();
         }
 
-        // For a shop, body, category and status come from Meta, not from the form.
-        if (Shop != 0)
+        // When checked with Meta, body, category and status come from Meta, not from the form.
+        if (ChecksMeta)
         {
             ModelState.Remove("Input.BodyText");
             ModelState.Remove("Input.Category");
@@ -113,7 +116,7 @@ public sealed class TemplatesModel : PageModel
         };
 
         var errors = new List<string>();
-        if (Shop != 0)
+        if (ChecksMeta)
         {
             var meta = MetaTemplates.FirstOrDefault(x => x.Name == template.MetaTemplateName && x.Language == template.LanguageCode);
             var problem = MetaError ?? CheckMeta(meta);
@@ -169,7 +172,7 @@ public sealed class TemplatesModel : PageModel
             return BadRequest();
         }
 
-        if (Shop != 0 && status == TemplateStatuses.Approved)
+        if (ChecksMeta && status == TemplateStatuses.Approved)
         {
             var meta = MetaTemplates.FirstOrDefault(x => x.Name == template.MetaTemplateName && x.Language == template.LanguageCode);
             var problem = MetaError ?? CheckMeta(meta);
@@ -201,7 +204,7 @@ public sealed class TemplatesModel : PageModel
     /// <summary>Re-reads every template of the shop from Meta and updates its body and status.</summary>
     public async Task<IActionResult> OnPostSyncAsync(CancellationToken cancellationToken)
     {
-        if (!await LoadAsync(cancellationToken) || Shop == 0)
+        if (!await LoadAsync(cancellationToken) || !ChecksMeta)
         {
             return Forbid();
         }
@@ -255,6 +258,11 @@ public sealed class TemplatesModel : PageModel
         if (Account is null || !Account.IsActive)
         {
             MetaError = "Set up and enable this shop's WhatsApp account first.";
+            return true;
+        }
+
+        if (Account.IsAoc)
+        {
             return true;
         }
 

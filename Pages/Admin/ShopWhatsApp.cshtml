@@ -5,7 +5,7 @@
 }
 
 <h2 class="page-title">Shop WhatsApp</h2>
-<p class="page-subtitle mb-4">Give each shop its own WhatsApp Cloud API account. Details are checked with Meta before they are saved.</p>
+<p class="page-subtitle mb-4">Give each shop its own WhatsApp account: Meta Cloud API, or AOC Portal. Meta details are checked before they are saved.</p>
 
 @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
 {
@@ -25,6 +25,26 @@
                 <div asp-validation-summary="All" class="text-danger"></div>
                 <div class="row g-3">
                     <div class="col-md-6">
+                        <label asp-for="Input.Provider" class="form-label">Provider</label>
+                        <select asp-for="Input.Provider" class="form-select">
+                            <option value="meta">Meta Cloud API</option>
+                            <option value="aoc">AOC Portal</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-3 mt-0" data-provider="aoc">
+                    <div class="col-md-6">
+                        <label asp-for="Input.FromNumber" class="form-label"></label>
+                        <input asp-for="Input.FromNumber" class="form-control" placeholder="919785065692" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Input.ApiKey" class="form-label"></label>
+                        <input type="password" name="Input.ApiKey" id="Input_ApiKey" class="form-control" autocomplete="new-password"
+                               placeholder="@(Model.Current?.IsAoc == true ? "Saved. Leave blank to keep it." : "")" />
+                    </div>
+                </div>
+                <div class="row g-3 mt-0" data-provider="meta">
+                    <div class="col-md-6">
                         <label asp-for="Input.PhoneNumberId" class="form-label"></label>
                         <input asp-for="Input.PhoneNumberId" class="form-control" />
                     </div>
@@ -35,7 +55,7 @@
                     <div class="col-md-6">
                         <label asp-for="Input.AccessToken" class="form-label"></label>
                         <input type="password" name="Input.AccessToken" id="Input_AccessToken" class="form-control" autocomplete="new-password"
-                               placeholder="@(Model.Current is null ? "" : "Saved. Leave blank to keep it.")" />
+                               placeholder="@(Model.Current?.IsAoc == false ? "Saved. Leave blank to keep it." : "")" />
                     </div>
                     <div class="col-md-6">
                         <label asp-for="Input.AppSecret" class="form-label"></label>
@@ -46,27 +66,46 @@
                             <label class="form-text"><input asp-for="Input.RemoveAppSecret" /> Remove the saved app secret</label>
                         }
                     </div>
-                    <div class="col-12">
-                        <label><input asp-for="Input.IsActive" /> Enabled</label>
-                    </div>
+                </div>
+                <div class="mt-3">
+                    <label><input asp-for="Input.IsActive" /> Enabled</label>
                 </div>
                 <div class="mt-3 actions-stack">
-                    <button type="submit" class="btn btn-primary">Verify and Save</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
                     <a asp-page="/Admin/Templates" asp-route-shop="@Model.Shop" class="btn btn-outline-secondary">Templates</a>
                 </div>
             </form>
-            @if (Model.Current is not null)
+            @if (Model.Current is { IsAoc: false })
             {
                 <form method="post" asp-page-handler="Check" asp-route-shop="@Model.Shop" class="mt-2">
                     <button type="submit" class="btn btn-sm btn-outline-primary">Check saved details again</button>
                 </form>
             }
-            <div class="form-text mt-3">
+            @if (Model.AocWebhookUrl is not null)
+            {
+                <div class="form-text mt-3" data-provider="aoc">
+                    For delivery reports and STOP replies, set this as the webhook URL in AOC Portal. Keep it private.<br />
+                    <code class="text-break">@Model.AocWebhookUrl</code>
+                </div>
+            }
+            <div class="form-text mt-3" data-provider="meta">
                 In the shop's Meta app set the webhook URL to <code>@Model.WebhookUrl</code>, use the verify token from Admin Settings and subscribe to <code>messages</code>.
             </div>
         </div>
     </div>
 }
+
+<script>
+    (function () {
+        var select = document.getElementById('Input_Provider');
+        if (!select) return;
+        function show() {
+            document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.dataset.provider !== select.value; });
+        }
+        select.addEventListener('change', show);
+        show();
+    })();
+</script>
 
 <div class="table-wrap">
     <div class="table-responsive">
@@ -79,7 +118,7 @@
                     <td>@shop.Name</td>
                     <td>@account?.VerifiedName @account?.DisplayNumber</td>
                     <td>@account?.QualityRating</td>
-                    <td>@(account is null ? "Not set up" : account.IsActive ? "Verified" : "Disabled")</td>
+                    <td>@(account is null ? "Not set up" : !account.IsActive ? "Disabled" : account.IsAoc ? "Saved" : "Verified")</td>
                     <td>@account?.LastCheckedUtc.ToString("dd MMM yyyy HH:mm")</td>
                     <td><a asp-page="/Admin/ShopWhatsApp" asp-route-shop="@shop.OwnerUserId" class="btn btn-sm btn-outline-secondary">@(account is null ? "Set up" : "Edit")</a></td>
                 </tr>

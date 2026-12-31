@@ -110,7 +110,7 @@ public sealed class IndexModel : PageModel
             var customer = await _customerRepository.GetByIdAsync(Input.CustomerId, CurrentOwnerUserId, cancellationToken);
             if (customer is not null)
             {
-                var result = await _billSender.SendAsync(customer, Input.BillChannel, Input.BillNumber, Input.Amount, Input.ServiceDate, Input.BillMessage, cancellationToken);
+                var result = await _billSender.SendAsync(customer, Input.BillChannel, Input.BillNumber, Input.Amount, Input.ServiceDate, Input.BillMessage, Input.Notes, cancellationToken);
                 billStatus = result.Success ? " Bill sent." : $" Bill NOT sent: {result.Error}";
             }
         }

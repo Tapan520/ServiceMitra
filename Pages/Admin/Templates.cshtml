@@ -112,7 +112,11 @@
     </div>
 </div>
 
-@if (Model.Shop != 0)
+@if (Model.Account?.IsAoc == true)
+{
+    <div class="form-text mb-3">This shop uses AOC Portal. Copy the template's name, language, category and body exactly as approved there, list its variables, and set the status to Approved.</div>
+}
+@if (Model.ChecksMeta)
 {
     <div class="form-text mb-2">For shops, body, category and approval are read from Meta when you save.</div>
     <form method="post" asp-page-handler="Sync" asp-route-shop="@Model.Shop" class="mb-3">

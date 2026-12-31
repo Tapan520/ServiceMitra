@@ -296,7 +296,7 @@ app.MapPost("/api/mobile/invoices", async (
         var customer = await customerRepository.GetByIdAsync(request.CustomerId, ownerUserId, cancellationToken);
         if (customer is not null)
         {
-            await billSender.SendAsync(customer, billChannel, request.BillNumber, request.Amount, request.ServiceDate, request.BillMessage, cancellationToken);
+            await billSender.SendAsync(customer, billChannel, request.BillNumber, request.Amount, request.ServiceDate, request.BillMessage, request.Notes, cancellationToken);
         }
     }
 
@@ -504,6 +504,55 @@ app.MapPost("/api/webhooks/whatsapp", async (
     }
 
     return Results.Ok(new { received = true, processed, matched, inboundReceived, inboundSaved });
+}).AllowAnonymous();
+
+// AOC does not sign its calls, so the shop's secret key in the address is what proves the sender.
+app.MapPost("/api/webhooks/aoc/{key}", async (
+    string key,
+    HttpRequest request,
+    IShopWhatsAppRepository shopAccounts,
+    IReminderRepository reminderRepository,
+    ICustomerRepository customerRepository,
+    CancellationToken cancellationToken) =>
+{
+    var account = key.Length == 32 ? await shopAccounts.GetByWebhookKeyAsync(key, cancellationToken) : null;
+    if (account is not { IsAoc: true })
+    {
+        return Results.Unauthorized();
+    }
+
+    using var reader = new StreamReader(request.Body);
+    var payload = await reader.ReadToEndAsync(cancellationToken);
+    if (AocWebhook.Parse(payload, account.PhoneNumberId) is not { } call)
+    {
+        return Results.Ok(new { received = false });
+    }
+
+    var matched = false;
+    if (call.Status is { } update)
+    {
+        // The id is sent as "<uuid>:1"; accept a report with or without the ending.
+        var bare = update.ProviderMessageId.Split(':')[0];
+        foreach (var id in new[] { update.ProviderMessageId, bare, bare + ":1" }.Distinct())
+        {
+            if (await reminderRepository.UpdateOutboundStatusByProviderMessageIdAsync(account.OwnerUserId, id, update.Status, update.Error, update.StatusUtc, cancellationToken))
+            {
+                matched = true;
+                break;
+            }
+        }
+    }
+
+    if (call.Inbound is { } inbound)
+    {
+        await reminderRepository.SaveInboundWhatsAppMessagesAsync(account.OwnerUserId, [inbound], payload, cancellationToken);
+        if (inbound.MessageText?.Trim().ToUpperInvariant() is "STOP" or "UNSUBSCRIBE" && !string.IsNullOrWhiteSpace(inbound.FromNumber))
+        {
+            await customerRepository.OptOutWhatsAppAsync(account.OwnerUserId, inbound.FromNumber, cancellationToken);
+        }
+    }
+
+    return Results.Ok(new { received = true, matched });
 }).AllowAnonymous();
 
 app.MapStaticAssets();

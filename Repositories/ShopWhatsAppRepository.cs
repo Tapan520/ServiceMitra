@@ -10,7 +10,7 @@ namespace ServiceMitra.Repositories;
 public sealed class ShopWhatsAppRepository : IShopWhatsAppRepository
 {
     private const string Columns =
-        "owner_user_id, phone_number_id, business_account_id, access_token_enc, app_secret_enc, display_number, verified_name, quality_rating, is_active, last_checked_utc";
+        "owner_user_id, phone_number_id, business_account_id, access_token_enc, app_secret_enc, display_number, verified_name, quality_rating, is_active, last_checked_utc, provider, webhook_key";
 
     private readonly IMySqlConnectionFactory _connectionFactory;
     private readonly IDataProtector _protector;
@@ -57,6 +57,9 @@ WHERE u.role_name = @role AND u.is_active = 1 AND u.approval_status = 'Approved'
     public Task<ShopWhatsAppAccount?> GetByPhoneNumberIdAsync(string phoneNumberId, CancellationToken cancellationToken = default) =>
         FindAsync("phone_number_id = @value", phoneNumberId, cancellationToken);
 
+    public Task<ShopWhatsAppAccount?> GetByWebhookKeyAsync(string webhookKey, CancellationToken cancellationToken = default) =>
+        FindAsync("webhook_key = @value", webhookKey, cancellationToken);
+
     public async Task<bool> IsUsedByAnotherShopAsync(long ownerUserId, string phoneNumberId, string businessAccountId, CancellationToken cancellationToken = default)
     {
         await using var connection = _connectionFactory.CreateConnection();
@@ -76,10 +79,10 @@ WHERE owner_user_id <> @owner AND (phone_number_id = @phone OR business_account_
         await connection.OpenAsync(cancellationToken);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = @"
-INSERT INTO shop_whatsapp_accounts (owner_user_id, phone_number_id, business_account_id, access_token_enc, app_secret_enc, display_number, verified_name, quality_rating, is_active, last_checked_utc, updated_by_user_id)
-VALUES (@owner, @phone, @waba, @token, @secret, @display, @name, @quality, @active, @checked, @by)
+INSERT INTO shop_whatsapp_accounts (owner_user_id, phone_number_id, business_account_id, access_token_enc, app_secret_enc, display_number, verified_name, quality_rating, is_active, last_checked_utc, updated_by_user_id, provider, webhook_key)
+VALUES (@owner, @phone, @waba, @token, @secret, @display, @name, @quality, @active, @checked, @by, @provider, @hook)
 ON DUPLICATE KEY UPDATE phone_number_id = @phone, business_account_id = @waba, access_token_enc = @token, app_secret_enc = @secret,
-    display_number = @display, verified_name = @name, quality_rating = @quality, is_active = @active, last_checked_utc = @checked, updated_by_user_id = @by;";
+    display_number = @display, verified_name = @name, quality_rating = @quality, is_active = @active, last_checked_utc = @checked, updated_by_user_id = @by, provider = @provider, webhook_key = @hook;";
         cmd.Parameters.AddWithValue("@owner", a.OwnerUserId);
         cmd.Parameters.AddWithValue("@phone", a.PhoneNumberId);
         cmd.Parameters.AddWithValue("@waba", a.BusinessAccountId);
@@ -91,6 +94,8 @@ ON DUPLICATE KEY UPDATE phone_number_id = @phone, business_account_id = @waba, a
         cmd.Parameters.AddWithValue("@active", a.IsActive);
         cmd.Parameters.AddWithValue("@checked", a.LastCheckedUtc);
         cmd.Parameters.AddWithValue("@by", updatedByUserId);
+        cmd.Parameters.AddWithValue("@provider", a.Provider);
+        cmd.Parameters.AddWithValue("@hook", a.WebhookKey);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -124,7 +129,9 @@ ON DUPLICATE KEY UPDATE phone_number_id = @phone, business_account_id = @waba, a
             VerifiedName = Text("verified_name"),
             QualityRating = Text("quality_rating"),
             IsActive = reader.GetBoolean("is_active"),
-            LastCheckedUtc = reader.GetDateTime("last_checked_utc")
+            LastCheckedUtc = reader.GetDateTime("last_checked_utc"),
+            Provider = reader.GetString("provider"),
+            WebhookKey = Text("webhook_key")
         };
     }
 

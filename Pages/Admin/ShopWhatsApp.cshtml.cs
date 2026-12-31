@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using ServiceMitra.Notifications;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ServiceMitra.Messaging;
@@ -26,6 +28,7 @@ public sealed class ShopWhatsAppModel : PageModel
     public ShopWhatsAppAccount? Current { get; private set; }
     public bool TestMode { get; private set; }
     public string WebhookUrl => $"{Request.Scheme}://{Request.Host}/api/webhooks/whatsapp";
+    public string? AocWebhookUrl => Current is { IsAoc: true, WebhookKey: { } key } ? $"{Request.Scheme}://{Request.Host}/api/webhooks/aoc/{key}" : null;
 
     [BindProperty(SupportsGet = true)]
     public long Shop { get; set; }
@@ -45,12 +48,14 @@ public sealed class ShopWhatsAppModel : PageModel
 
         if (Current is not null)
         {
-            Input = new AccountInput
-            {
-                PhoneNumberId = Current.PhoneNumberId,
-                BusinessAccountId = Current.BusinessAccountId,
-                IsActive = Current.IsActive
-            };
+            Input = Current.IsAoc
+                ? new AccountInput { Provider = Current.Provider, FromNumber = Current.PhoneNumberId, IsActive = Current.IsActive }
+                : new AccountInput
+                {
+                    PhoneNumberId = Current.PhoneNumberId,
+                    BusinessAccountId = Current.BusinessAccountId,
+                    IsActive = Current.IsActive
+                };
         }
 
         return Page();
@@ -63,6 +68,24 @@ public sealed class ShopWhatsAppModel : PageModel
             return Forbid();
         }
 
+        // Each provider has its own fields; the other provider's are not checked.
+        if (Input.Provider == WhatsAppProviders.Aoc)
+        {
+            return await SaveAocAsync(cancellationToken);
+        }
+
+        ModelState.Remove("Input.FromNumber");
+        ModelState.Remove("Input.ApiKey");
+        if (string.IsNullOrWhiteSpace(Input.PhoneNumberId))
+        {
+            ModelState.AddModelError("Input.PhoneNumberId", "Enter the phone number ID.");
+        }
+
+        if (string.IsNullOrWhiteSpace(Input.BusinessAccountId))
+        {
+            ModelState.AddModelError("Input.BusinessAccountId", "Enter the business account ID.");
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();
@@ -71,10 +94,10 @@ public sealed class ShopWhatsAppModel : PageModel
         var account = new ShopWhatsAppAccount
         {
             OwnerUserId = Shop,
-            PhoneNumberId = Input.PhoneNumberId.Trim(),
-            BusinessAccountId = Input.BusinessAccountId.Trim(),
+            PhoneNumberId = Input.PhoneNumberId!.Trim(),
+            BusinessAccountId = Input.BusinessAccountId!.Trim(),
             // Blank secret fields keep the saved values.
-            AccessToken = string.IsNullOrWhiteSpace(Input.AccessToken) ? Current?.AccessToken ?? string.Empty : Input.AccessToken.Trim(),
+            AccessToken = string.IsNullOrWhiteSpace(Input.AccessToken) ? (Current is { IsAoc: false } ? Current.AccessToken : string.Empty) : Input.AccessToken.Trim(),
             AppSecret = Input.RemoveAppSecret ? null
                 : string.IsNullOrWhiteSpace(Input.AppSecret) ? Current?.AppSecret : Input.AppSecret.Trim(),
             IsActive = Input.IsActive
@@ -93,6 +116,60 @@ public sealed class ShopWhatsAppModel : PageModel
             return Page();
         }
 
+        await SaveAccountAsync(account, cancellationToken);
+        StatusMessage = $"Verified with Meta and saved: {account.VerifiedName} {account.DisplayNumber}";
+        return RedirectToPage(new { shop = Shop });
+    }
+
+    private async Task<IActionResult> SaveAocAsync(CancellationToken cancellationToken)
+    {
+        ModelState.Remove("Input.PhoneNumberId");
+        ModelState.Remove("Input.BusinessAccountId");
+
+        var from = AocPortal.Number(Input.FromNumber ?? string.Empty);
+        var apiKey = string.IsNullOrWhiteSpace(Input.ApiKey) ? (Current is { IsAoc: true } ? Current.AccessToken : string.Empty) : Input.ApiKey.Trim();
+        if (from.Length is < 11 or > 15)
+        {
+            ModelState.AddModelError("Input.FromNumber", "Enter the WhatsApp number with its country code, such as 919785065692.");
+        }
+
+        if (apiKey.Length < 10 || apiKey.Any(char.IsWhiteSpace))
+        {
+            ModelState.AddModelError("Input.ApiKey", "Paste the full API key, without spaces.");
+        }
+
+        // AOC accounts have no business account ID, but the column must be unique.
+        var account = new ShopWhatsAppAccount
+        {
+            OwnerUserId = Shop,
+            Provider = WhatsAppProviders.Aoc,
+            PhoneNumberId = from,
+            BusinessAccountId = $"aoc:{Shop}",
+            AccessToken = apiKey,
+            DisplayNumber = "+" + from,
+            VerifiedName = "AOC Portal",
+            WebhookKey = Current?.WebhookKey ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(),
+            IsActive = Input.IsActive,
+            LastCheckedUtc = DateTime.UtcNow
+        };
+
+        if (ModelState.IsValid && await _accounts.IsUsedByAnotherShopAsync(Shop, account.PhoneNumberId, account.BusinessAccountId, cancellationToken))
+        {
+            ModelState.AddModelError("Input.FromNumber", "This number is already used by another shop.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return Page();
+        }
+
+        await SaveAccountAsync(account, cancellationToken);
+        StatusMessage = "Saved. AOC details cannot be checked in advance, so send a test bill to confirm them.";
+        return RedirectToPage(new { shop = Shop });
+    }
+
+    private async Task SaveAccountAsync(ShopWhatsAppAccount account, CancellationToken cancellationToken)
+    {
         await _accounts.SaveAsync(account, User.UserId(), cancellationToken);
 
         // Templates belong to a business account, so a new account means checking them again.
@@ -103,15 +180,12 @@ public sealed class ShopWhatsAppModel : PageModel
                 await _messaging.SetTemplateStatusAsync(t.Id, TemplateStatuses.Draft, cancellationToken);
             }
         }
-
-        StatusMessage = $"Verified with Meta and saved: {account.VerifiedName} {account.DisplayNumber}";
-        return RedirectToPage(new { shop = Shop });
     }
 
     /// <summary>Repeats the Meta check with the saved details.</summary>
     public async Task<IActionResult> OnPostCheckAsync(CancellationToken cancellationToken)
     {
-        if (!await LoadAsync(cancellationToken) || Current is null)
+        if (!await LoadAsync(cancellationToken) || Current is null || Current.IsAoc)
         {
             return Forbid();
         }
@@ -180,13 +254,21 @@ public sealed class ShopWhatsAppModel : PageModel
 
     public sealed class AccountInput
     {
-        [Required, RegularExpression(@"^\s*\d{5,25}\s*$", ErrorMessage = "Phone number ID is digits only (not the phone number).")]
-        [Display(Name = "Phone number ID")]
-        public string PhoneNumberId { get; set; } = string.Empty;
+        public string Provider { get; set; } = WhatsAppProviders.Meta;
 
-        [Required, RegularExpression(@"^\s*\d{5,25}\s*$", ErrorMessage = "Business account ID is digits only.")]
+        [StringLength(20), Display(Name = "WhatsApp From number (with country code)")]
+        public string? FromNumber { get; set; }
+
+        [StringLength(200), Display(Name = "AOC API key")]
+        public string? ApiKey { get; set; }
+
+        [RegularExpression(@"^\s*\d{5,25}\s*$", ErrorMessage = "Phone number ID is digits only (not the phone number).")]
+        [Display(Name = "Phone number ID")]
+        public string? PhoneNumberId { get; set; }
+
+        [RegularExpression(@"^\s*\d{5,25}\s*$", ErrorMessage = "Business account ID is digits only.")]
         [Display(Name = "WhatsApp Business Account ID")]
-        public string BusinessAccountId { get; set; } = string.Empty;
+        public string? BusinessAccountId { get; set; }
 
         [StringLength(1000), Display(Name = "Permanent access token")]
         public string? AccessToken { get; set; }
