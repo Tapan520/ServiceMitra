@@ -88,6 +88,20 @@ body {
   transition: background-color 0.2s ease, transform 0.2s ease;
   font-weight: 500;
   font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.sr-navbar .navbar-nav {
+  flex-wrap: nowrap;
+}
+
+.sr-navbar .navbar-nav .nav-item {
+  flex: 0 0 auto;
+}
+
+.sr-navbar .btn,
+.sr-navbar .badge {
+  white-space: nowrap;
 }
 
 .sr-brand-mark {
