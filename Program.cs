@@ -238,9 +238,11 @@ app.MapPost("/api/mobile/invoices", async (
         return Results.BadRequest(new { error = "customerId must be greater than zero." });
     }
 
-    if (request.Amount <= 0)
+    var resolvedAmount = BillAmountCalculator.ResolveAmount(request.Amount, request.Notes);
+
+    if (resolvedAmount <= 0)
     {
-        return Results.BadRequest(new { error = "amount must be greater than zero." });
+        return Results.BadRequest(new { error = "amount must be greater than zero, or include item amounts in notes." });
     }
 
     if (request.NextServiceDate.HasValue && request.NextServiceDate.Value.Date < request.ServiceDate.Date)
@@ -268,7 +270,7 @@ app.MapPost("/api/mobile/invoices", async (
         invoiceId = await repository.CreateAsync(
             request.CustomerId,
             Normalize(request.BillNumber),
-            request.Amount,
+            resolvedAmount,
             request.ServiceDate,
             request.NextServiceDate,
             Normalize(request.Notes),

@@ -6,6 +6,7 @@ using ServiceMitra.Models;
 using ServiceMitra.Messaging;
 using ServiceMitra.Repositories;
 using ServiceMitra.Security;
+using ServiceMitra.Services;
 
 namespace ServiceMitra.Pages.Invoices;
 
@@ -53,6 +54,14 @@ public sealed class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostCreateAsync(CancellationToken cancellationToken)
     {
+        Input.Amount = BillAmountCalculator.ResolveAmount(Input.Amount, Input.Notes);
+
+        ModelState.Remove("Input.Amount");
+        if (Input.Amount <= 0)
+        {
+            ModelState.AddModelError("Input.Amount", "Enter amount or include bill item amounts in Notes.");
+        }
+
         Input.ReminderChannel = string.IsNullOrWhiteSpace(Input.ReminderChannel)
             ? "whatsapp"
             : Input.ReminderChannel.Trim().ToLowerInvariant();
@@ -166,7 +175,7 @@ public sealed class IndexModel : PageModel
         [Display(Name = "Bill Number")]
         public string? BillNumber { get; set; }
 
-        [Range(typeof(decimal), "0.01", "999999999")]
+        [Range(typeof(decimal), "0", "999999999")]
         public decimal Amount { get; set; }
 
         [DataType(DataType.Date)]

@@ -5,12 +5,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The Android wrapper in android-app/ is not part of the web app. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);android-app/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);android-app/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
     <PackageReference Include="QuestPDF" Version="2024.7.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests\**\*.cs" />
+    <EmbeddedResource Remove="tests\**\*" />
+    <None Remove="tests\**\*" />
   </ItemGroup>
 
 </Project>
